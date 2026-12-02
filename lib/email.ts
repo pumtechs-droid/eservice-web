@@ -1,11 +1,9 @@
 ﻿import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { Resend } from "resend";
 import nodemailer from "nodemailer";
 
 export const SUPER_ADMIN_EMAIL = "aylatechs.hub@gmail.com";
-const EMAIL_REQUEST_TIMEOUT_MS = 8_000;
 
 type QuotationEmailInput = {
   to: string;
@@ -32,26 +30,80 @@ type TransactionalEmailInput = {
   html: string;
 };
 
-function isResendConfigured() {
-  return Boolean(
-    process.env.RESEND_API_KEY?.trim() &&
-      process.env.RESEND_FROM_EMAIL?.trim()
+type TransactionalEmailDelivery = {
+  provider: "SMTP";
+  messageId: string;
+};
+
+const REQUIRED_SMTP_SETTINGS = [
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_USER",
+  "SMTP_PASS",
+] as const;
+
+export function getMissingSmtpSettings() {
+  return REQUIRED_SMTP_SETTINGS.filter(
+    (name) => !process.env[name]?.trim()
   );
 }
 
-function isSmtpConfigured() {
-  return Boolean(
-    process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim() &&
-      process.env.SMTP_PORT?.trim()
+export function getSmtpConfigurationError() {
+  const missing = getMissingSmtpSettings();
+  if (missing.length > 0) {
+    return `Missing SMTP settings: ${missing.join(", ")}.`;
+  }
+
+  const port = Number(process.env.SMTP_PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return "SMTP_PORT must be an integer between 1 and 65535.";
+  }
+
+  const secure = process.env.SMTP_SECURE?.trim().toLowerCase();
+  if (secure && secure !== "true" && secure !== "false") {
+    return "SMTP_SECURE must be either true or false.";
+  }
+
+  return null;
+}
+
+export function isSmtpFailureDefinitelyRejected(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  if ("code" in error && error.code === "SMTP_CONFIGURATION_ERROR") {
+    return true;
+  }
+  if ("code" in error && error.code === "EMAIL_CONFIGURATION_ERROR") {
+    return true;
+  }
+  if ("code" in error && error.code === "SMTP_RECIPIENT_REJECTED") {
+    return true;
+  }
+  return (
+    "responseCode" in error &&
+    typeof error.responseCode === "number" &&
+    error.responseCode >= 400 &&
+    error.responseCode <= 599
   );
 }
-function isGoogleAppsScriptConfigured() {
-  return Boolean(
-    process.env.GOOGLE_APPS_SCRIPT_URL?.trim() &&
-      process.env.GOOGLE_APPS_SCRIPT_SECRET?.trim()
-  );
+
+export function getSmtpFailureCode(error: unknown) {
+  if (typeof error !== "object" || error === null) return "SMTP_ERROR";
+  if ("code" in error && typeof error.code === "string") {
+    return error.code;
+  }
+  return "SMTP_ERROR";
+}
+
+export function getSmtpResponseCode(error: unknown) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "responseCode" in error &&
+    typeof error.responseCode === "number"
+  ) {
+    return error.responseCode;
+  }
+  return undefined;
 }
 
 function escapeHtml(value: string) {
@@ -68,179 +120,111 @@ function escapeHtml(value: string) {
   });
 }
 
-function getConfiguredResend() {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.RESEND_FROM_EMAIL?.trim();
-
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured.");
+function getEmailBrandHtml() {
+  const appUrlValue = process.env.APP_URL?.trim();
+  if (!appUrlValue) {
+    return "<h1 style=\"color:#061b42\">E-SERVICE HUB &amp; DIGITAL CYBER</h1>";
   }
 
-  if (!from) {
-    throw new Error("RESEND_FROM_EMAIL is not configured.");
+  let appUrl: URL;
+  try {
+    appUrl = new URL(appUrlValue);
+  } catch {
+    const error = new Error(
+      "APP_URL must be a valid public application origin."
+    ) as Error & { code: string };
+    error.code = "EMAIL_CONFIGURATION_ERROR";
+    throw error;
   }
 
-  return {
-    resend: new Resend(apiKey),
-    from,
-  };
+  if (
+    appUrl.username ||
+    appUrl.password ||
+    appUrl.search ||
+    appUrl.hash ||
+    appUrl.pathname !== "/" ||
+    !["https:", "http:"].includes(appUrl.protocol) ||
+    (process.env.NODE_ENV === "production" && appUrl.protocol !== "https:")
+  ) {
+    const error = new Error(
+      "APP_URL must be a public origin without credentials, path, query, or fragment; production must use HTTPS."
+    ) as Error & { code: string };
+    error.code = "EMAIL_CONFIGURATION_ERROR";
+    throw error;
+  }
+
+  const logoUrl = escapeHtml(new URL("/logo.jpeg", appUrl.origin).toString());
+  return `<img src="${logoUrl}" alt="E-SERVICE HUB &amp; DIGITAL CYBER logo" width="140" style="display:block;width:140px;height:auto;margin-bottom:16px" />`;
 }
 
 function getTransactionalEmailProviderLabel() {
-  const smtpConfigured = isSmtpConfigured();
-  const resendConfigured = isResendConfigured();
-  const googleAppsScriptConfigured = isGoogleAppsScriptConfigured();
-
-  if (smtpConfigured) return "Gmail SMTP";
-  if (resendConfigured && googleAppsScriptConfigured) {
-    return "Resend with Gmail Apps Script fallback";
-  }
-  if (resendConfigured) return "Resend";
-  if (googleAppsScriptConfigured) return "Gmail via Apps Script";
-
-  return "Email provider not configured";
+  return getSmtpConfigurationError() ? "SMTP not configured" : "SMTP";
 }
 export function isTransactionalEmailConfigured() {
-  return isSmtpConfigured() || isResendConfigured() || isGoogleAppsScriptConfigured();
-}
-async function sendWithGoogleAppsScript(
-  input: TransactionalEmailInput
-) {
-  const url = process.env.GOOGLE_APPS_SCRIPT_URL?.trim();
-  const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET?.trim();
-
-  if (!url || !secret) {
-    throw new Error("Google Apps Script email delivery is not configured.");
-  }
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      secret,
-      idempotencyKey: input.idempotencyKey,
-      to: input.to,
-      subject: input.subject,
-      html: input.html,
-    }),
-    signal: AbortSignal.timeout(EMAIL_REQUEST_TIMEOUT_MS),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Google Apps Script email delivery returned HTTP ${response.status}.`
-    );
-  }
-
-  const result: unknown = await response.json();
-  if (
-    typeof result !== "object" ||
-    result === null ||
-    !("success" in result) ||
-    result.success !== true
-  ) {
-    const errorMessage =
-      typeof result === "object" &&
-      result !== null &&
-      "error" in result &&
-      typeof result.error === "string"
-        ? result.error
-        : "Google Apps Script email delivery failed.";
-    throw new Error(errorMessage);
-  }
+  return getSmtpConfigurationError() === null;
 }
 
 async function sendWithSmtp(input: TransactionalEmailInput) {
+  const configurationError = getSmtpConfigurationError();
+  if (configurationError) {
+    const error = new Error(configurationError) as Error & { code: string };
+    error.code = "SMTP_CONFIGURATION_ERROR";
+    throw error;
+  }
+
   const host = process.env.SMTP_HOST?.trim();
-  const port = Number(process.env.SMTP_PORT?.trim() || "465");
+  const port = Number(process.env.SMTP_PORT);
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS;
   const from = process.env.SMTP_FROM?.trim() || user;
-
-  if (!host || !user || !pass || !Number.isFinite(port)) {
-    throw new Error("Gmail SMTP is not fully configured.");
-  }
+  const secureSetting = process.env.SMTP_SECURE?.trim().toLowerCase();
+  const secure = secureSetting
+    ? secureSetting === "true"
+    : port === 465;
 
   const transporter = nodemailer.createTransport({
     host,
     port,
-    secure: process.env.SMTP_SECURE?.trim().toLowerCase() === "true",
+    secure,
+    requireTLS: !secure,
     auth: { user, pass },
     connectionTimeout: 20000,
     greetingTimeout: 20000,
     socketTimeout: 20000,
   });
 
-  await transporter.sendMail({
+  const result = await transporter.sendMail({
     from,
     to: input.to,
     subject: input.subject,
     html: input.html,
     messageId: `<${input.idempotencyKey}@eservice-hub.local>`,
   });
+
+  if (result.accepted.length !== 1 || result.rejected.length !== 0) {
+    const error = new Error("SMTP did not accept the intended recipient.") as Error & {
+      code: string;
+      responseCode?: number;
+    };
+    error.code = "SMTP_RECIPIENT_REJECTED";
+    if (typeof result.responseCode === "number") {
+      error.responseCode = result.responseCode;
+    }
+    throw error;
+  }
+
+  return {
+    provider: "SMTP",
+    messageId: result.messageId,
+  } satisfies TransactionalEmailDelivery;
 }
-async function sendTransactionalEmail(input: TransactionalEmailInput) {
-  const smtpConfigured = isSmtpConfigured();
-  const resendConfigured = isResendConfigured();
-  const googleAppsScriptConfigured = isGoogleAppsScriptConfigured();
 
-  if (smtpConfigured) {
-    try {
-      await sendWithSmtp(input);
-      return;
-    } catch (error) {
-      if (!resendConfigured && !googleAppsScriptConfigured) {
-        throw error;
-      }
-
-      console.error(
-        "GMAIL_SMTP_DELIVERY_ERROR; TRYING_CONFIGURED_FALLBACK:",
-        error instanceof Error ? error.message : "Unknown email delivery error."
-      );
-    }
+export async function sendTransactionalEmail(input: TransactionalEmailInput) {
+  if (!input.to.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.to)) {
+    throw new Error("A valid recipient email address is required.");
   }
 
-  if (resendConfigured) {
-    try {
-      const { resend, from } = getConfiguredResend();
-      const { error } = await resend.emails.send(
-        {
-          from,
-          to: [input.to],
-          subject: input.subject,
-          html: input.html,
-        },
-        {
-          idempotencyKey: input.idempotencyKey,
-          signal: AbortSignal.timeout(EMAIL_REQUEST_TIMEOUT_MS),
-        }
-      );
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      return;
-    } catch (error) {
-      if (!googleAppsScriptConfigured) {
-        throw error;
-      }
-
-      console.error(
-        "RESEND_EMAIL_DELIVERY_ERROR; USING_GOOGLE_APPS_SCRIPT_FALLBACK:",
-        error instanceof Error ? error.message : "Unknown email delivery error."
-      );
-    }
-  }
-
-  if (googleAppsScriptConfigured) {
-    await sendWithGoogleAppsScript(input);
-    return;
-  }
-
-  throw new Error("No transactional email provider is configured.");
+  return sendWithSmtp(input);
 }
 export async function sendAdminNotificationEmail(
   input: AdminNotificationEmailInput
@@ -256,13 +240,13 @@ export async function sendAdminNotificationEmail(
       ? `<p>This alert represents ${input.occurrences} similar security events in a short period.</p>`
       : "";
 
-  await sendTransactionalEmail({
+  return sendTransactionalEmail({
     idempotencyKey: `system-notification-${input.id}`,
     to: SUPER_ADMIN_EMAIL,
     subject: `[E-SERVICE HUB] ${input.subject}`,
     html: `
         <div style="font-family:Arial,sans-serif;color:#192b46;max-width:620px;margin:auto">
-          <h1 style="color:#061b42">E-SERVICE HUB &amp; DIGITAL CYBER</h1>
+          ${getEmailBrandHtml()}
           <h2>${escapeHtml(input.subject)}</h2>
           <p><strong>Event:</strong> ${escapeHtml(input.eventType)}</p>
           <p><strong>Time:</strong> ${escapeHtml(input.occurredAt.toISOString())}</p>
@@ -283,7 +267,7 @@ export async function sendAdminPasswordResetEmail(resetUrl: string) {
     subject: "Reset your E-SERVICE HUB administrator password",
     html: `
         <div style="font-family:Arial,sans-serif;color:#192b46;max-width:620px;margin:auto">
-          <h1 style="color:#061b42">E-SERVICE HUB &amp; DIGITAL CYBER</h1>
+          ${getEmailBrandHtml()}
           <h2>Administrator password reset</h2>
           <p>A password reset was requested for the super administrator account.</p>
           <p><a href="${safeResetUrl}" style="display:inline-block;background:#061b42;color:#fff;padding:13px 20px;border-radius:8px;text-decoration:none">Reset password</a></p>
@@ -294,33 +278,31 @@ export async function sendAdminPasswordResetEmail(resetUrl: string) {
 }
 
 export async function sendQuotationEmail(input: QuotationEmailInput) {
-  if (!isTransactionalEmailConfigured()) {
-    return {
-      sent: false,
-      reason: "No transactional email provider is configured.",
-    };
-  }
-
-  await sendTransactionalEmail({
+  const delivery = await sendTransactionalEmail({
     idempotencyKey: `quotation-${input.quotationNumber}`,
     to: input.to,
     subject: `Quotation ${input.quotationNumber} from E-SERVICE HUB`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#192b46;max-width:620px;margin:auto">
-        <h1 style="color:#061b42">E-SERVICE HUB &amp; DIGITAL CYBER</h1>
+        ${getEmailBrandHtml()}
         <p>Hello ${escapeHtml(input.customerName)},</p>
         <p>Your quotation <strong>${input.quotationNumber}</strong> is ready.</p>
         <p><strong>Amount:</strong> ${escapeHtml(input.amount)}</p>
         <p><strong>Valid until:</strong> ${escapeHtml(input.validUntil)}</p>
         ${input.description ? `<p>${escapeHtml(input.description)}</p>` : ""}
         <p>Please keep this quotation for your records. Reply to this email if you have questions.</p>
-        <p><strong>QCE â€” Quality. Commitment. Excellence.</strong></p>
+        <p><strong>Quality. Commitment. Excellence.</strong></p>
       </div>
     `,
   });
 
-  return { sent: true };
+  return {
+    accepted: true,
+    provider: delivery.provider,
+    messageId: delivery.messageId,
+  };
 }
 
 export { getTransactionalEmailProviderLabel };
+
 

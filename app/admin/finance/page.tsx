@@ -1,4 +1,5 @@
 
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -194,7 +195,10 @@ async function FinanceDashboardContent() {
     <main className="staff-management-layout finance-workspace">
       <aside className="staff-management-sidebar">
         <Link href="/admin/dashboard" className="staff-sidebar-brand">
-          <span className="staff-sidebar-logo">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="staff-sidebar-logo"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>ADMINISTRATION</small>

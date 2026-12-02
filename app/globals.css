@@ -1220,14 +1220,27 @@ a {
 }
 
 .service-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--navy);
   font-weight: 900;
   font-size: 20px;
   text-decoration: none;
 }
 
-.service-brand span {
+.service-brand-logo {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.service-brand-copy {
   display: block;
+}
+
+.service-brand-copy span {
   color: #bd8a13;
   font-size: 11px;
   letter-spacing: 2px;
@@ -1502,6 +1515,9 @@ a {
 }
 
 .request-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: #ffffff;
   text-decoration: none;
   font-size: 21px;
@@ -1509,8 +1525,18 @@ a {
   letter-spacing: 0.5px;
 }
 
-.request-brand span {
+.request-brand-logo {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.request-brand-copy {
   display: block;
+}
+
+.request-brand-copy span {
   color: var(--gold);
   font-size: 12px;
   letter-spacing: 2px;
@@ -1844,6 +1870,8 @@ a {
 .tracking-brand-mark {
   width: 48px;
   height: 48px;
+  object-fit: contain;
+  object-position: center;
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -2363,6 +2391,8 @@ a {
 .admin-brand-mark {
   width: 48px;
   height: 48px;
+  object-fit: contain;
+  object-position: center;
   border-radius: 12px;
   background: var(--gold);
   color: var(--navy);
@@ -2488,6 +2518,21 @@ a {
   align-items: center;
   gap: 20px;
   margin-bottom: 28px;
+}
+
+.admin-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-brand-logo {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: contain;
 }
 
 .admin-topbar p {
@@ -4301,6 +4346,8 @@ a {
 .staff-sidebar-logo {
   width: 43px;
   height: 43px;
+  object-fit: contain;
+  object-position: center;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -9316,6 +9363,21 @@ a {
   margin-bottom: 28px;
 }
 
+.quotation-detail-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.quotation-detail-brand-logo {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 .quotation-detail-topbar h1 {
   font-size: 30px;
   margin: 14px 0 6px;
@@ -9527,6 +9589,26 @@ a {
   align-items: flex-start;
   gap: 20px;
   margin-bottom: 28px;
+}
+
+.quotation-edit-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.quotation-edit-brand-logo {
+  display: block;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.quotation-edit-card > .quotation-edit-brand-logo {
+  margin-bottom: 16px;
 }
 
 .quotation-edit-header h1 {

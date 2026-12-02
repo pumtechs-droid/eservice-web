@@ -1,4 +1,5 @@
 ﻿
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -172,7 +173,10 @@ async function HRPageContent({ searchParams }: HRPageProps) {
     <main className="admin-dashboard">
       <aside className="admin-sidebar">
         <Link href="/admin/dashboard" className="admin-sidebar-brand">
-          <span className="admin-brand-mark">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="admin-brand-mark"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>ADMINISTRATION</small>

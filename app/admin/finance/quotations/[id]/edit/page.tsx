@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import BrandLogo from "@/app/components/BrandLogo";
 
 type EditQuotationPageProps = {
   params: Promise<{
@@ -62,6 +63,10 @@ async function EditQuotationContent({
     return (
       <main className="quotation-edit-page">
         <div className="quotation-edit-card">
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className="quotation-edit-brand-logo"
+          />
           <h1>Quotation Cannot Be Edited</h1>
           <p>
             Only draft quotations can be edited. This quotation is currently
@@ -82,7 +87,12 @@ async function EditQuotationContent({
   return (
     <main className="quotation-edit-page">
       <div className="quotation-edit-header">
-        <div>
+        <div className="quotation-edit-brand">
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className="quotation-edit-brand-logo"
+          />
+          <div>
           <Link
             href={`/admin/finance/quotations/${id}`}
             className="quotation-edit-back"
@@ -94,6 +104,7 @@ async function EditQuotationContent({
           <p>
             Update the quotation details before sending it to the customer.
           </p>
+          </div>
         </div>
 
         <span className="quotation-edit-draft-badge">

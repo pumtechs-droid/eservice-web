@@ -5,6 +5,7 @@ import { useState, Suspense } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import BrandLogo from "@/app/components/BrandLogo";
 
 const departments = {
   "Education & Student Support": [
@@ -154,8 +155,14 @@ function RequestServiceForm() {
     <main className="request-page">
       <header className="request-header">
         <Link href="/" className="request-brand">
-          E-SERVICE HUB
-          <span>& DIGITAL CYBER</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className="request-brand-logo"
+          />
+          <span className="request-brand-copy">
+            E-SERVICE HUB
+            <span>& DIGITAL CYBER</span>
+          </span>
         </Link>
 
         <Link href="/" className="request-back">

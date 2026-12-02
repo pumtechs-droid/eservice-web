@@ -1,5 +1,6 @@
 "use client";
 
+import BrandLogo from "@/app/components/BrandLogo";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 
@@ -42,7 +43,10 @@ export default function AdminForgotPasswordPage() {
     <main className="admin-login-page">
       <div className="admin-login-container">
         <Link href="/" className="admin-login-brand">
-          <span className="admin-brand-mark">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="admin-brand-mark"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>& DIGITAL CYBER</small>

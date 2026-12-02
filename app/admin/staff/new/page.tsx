@@ -1,4 +1,5 @@
 
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -47,7 +48,10 @@ async function NewStaffPageContent() {
           href="/admin/dashboard"
           className="staff-sidebar-brand"
         >
-          <span className="staff-sidebar-logo">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="staff-sidebar-logo"
+          />
 
           <span>
             <strong>E-SERVICE HUB</strong>

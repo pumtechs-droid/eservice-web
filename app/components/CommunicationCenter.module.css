@@ -1,0 +1,141 @@
+.center {
+  min-width: 0;
+  margin: 24px 0;
+  padding: 22px;
+  border: 1px solid #e3e9f2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(6, 27, 66, 0.05);
+}
+
+.header,
+.messageTop,
+.messageBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.eyebrow {
+  color: #94701a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.header h2 {
+  margin-top: 4px;
+  color: #061b42;
+  font-size: 20px;
+}
+
+.count {
+  margin-left: 6px;
+  color: #62718a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.markAll {
+  border: 0;
+  background: none;
+  color: #123766;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.markAll:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e7ecf3;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.unread {
+  border-left: 4px solid #f4bd32;
+  background: #fffcf2;
+}
+
+.messageTop {
+  align-items: flex-start;
+}
+
+.messageTop strong {
+  color: #102a50;
+  overflow-wrap: anywhere;
+}
+
+.messageTop time,
+.messageBottom span {
+  flex-shrink: 0;
+  color: #718096;
+  font-size: 11px;
+}
+
+.messageLink {
+  color: #123766;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.message p {
+  margin: 8px 0 12px;
+  color: #4b5c75;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.messageBottom {
+  justify-content: flex-start;
+}
+
+.error {
+  margin: 10px 0;
+  color: #9c2525;
+  font-size: 13px;
+}
+
+.state {
+  padding: 20px 8px;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .center {
+    padding: 16px;
+  }
+
+  .header,
+  .messageTop {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

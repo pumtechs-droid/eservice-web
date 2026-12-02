@@ -1,6 +1,7 @@
 
 "use client";
 
+import BrandLogo from "@/app/components/BrandLogo";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
@@ -137,7 +138,10 @@ export default function TrackRequestPage() {
     <main className="tracking-page">
       <header className="tracking-header">
         <Link href="/" className="tracking-brand">
-          <span className="tracking-brand-mark">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="tracking-brand-mark"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>& DIGITAL CYBER</small>

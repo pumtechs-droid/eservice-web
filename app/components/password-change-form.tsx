@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import BrandLogo from "./BrandLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -66,7 +67,10 @@ export default function PasswordChangeForm({
     <main className="admin-login-page">
       <div className="admin-login-container">
         <Link href="/" className="admin-login-brand">
-          <span className="admin-brand-mark">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="admin-brand-mark"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>{isAdmin ? "TEAM PORTAL" : "CUSTOMER PORTAL"}</small>

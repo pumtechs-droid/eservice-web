@@ -30,6 +30,8 @@
 .brandIcon {
   width: 42px;
   height: 42px;
+  object-fit: contain;
+  object-position: center;
   border: 2px solid var(--gold);
   border-radius: 12px;
   background: var(--navy-light);

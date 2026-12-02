@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import BrandLogo from "@/app/components/BrandLogo";
+import styles from "../system-pages.module.css";
 
 export const instant = false;
 
@@ -28,16 +30,31 @@ export default async function AnalyticsPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f5f7fb] px-5 py-8">
-      <div className="mx-auto max-w-6xl">
-        <Link href="/admin/dashboard" className="text-sm text-slate-500">← Dashboard</Link>
-        <h1 className="mt-2 text-3xl font-bold text-[#061B42]">Analytics &amp; Reports</h1>
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map(([label, value]) => <article key={String(label)} className="rounded-xl border bg-white p-6"><p className="text-sm text-slate-500">{label}</p><strong className="mt-2 block text-3xl text-[#061B42]">{String(value)}</strong></article>)}
+    <main className={styles.page}>
+      <div className={styles.container}>
+        <header className={styles.header}>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className={styles.logo}
+          />
+          <div>
+            <Link href="/admin/dashboard" className={styles.backLink}>← Dashboard</Link>
+            <h1 className={styles.title}>Analytics &amp; Reports</h1>
+          </div>
+        </header>
+        <div className={styles.cards}>
+          {cards.map(([label, value]) => (
+            <article key={String(label)} className={styles.card}>
+              <p className={styles.cardLabel}>{label}</p>
+              <strong className={styles.cardValue}>{String(value)}</strong>
+            </article>
+          ))}
         </div>
-        <article className="mt-5 rounded-xl border bg-white p-6">
-          <p className="text-sm text-slate-500">Confirmed payment value</p>
-          <strong className="mt-2 block text-3xl text-[#061B42]">KES {Number(payments._sum.amount ?? 0).toLocaleString("en-KE", { minimumFractionDigits: 2 })}</strong>
+        <article className={styles.section}>
+          <p className={styles.cardLabel}>Confirmed payment value</p>
+          <strong className={styles.cardValue}>
+            KES {Number(payments._sum.amount ?? 0).toLocaleString("en-KE", { minimumFractionDigits: 2 })}
+          </strong>
         </article>
       </div>
     </main>

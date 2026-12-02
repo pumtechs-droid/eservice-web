@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import EmployeeCreateForm from "../EmployeeCreateForm";
+import BrandLogo from "@/app/components/BrandLogo";
 export const instant = false;
 export default async function NewEmployeePage() {
   const session = await getAdminSession();
@@ -39,8 +40,16 @@ export default async function NewEmployeePage() {
       <section className="admin-main">
         <header className="admin-topbar">
           <div>
-            <p>ADMINISTRATION / HUMAN RESOURCES</p>
-            <h1>Register Employee</h1>
+            <div className="admin-topbar-brand">
+              <BrandLogo
+                alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+                className="admin-brand-logo"
+              />
+              <div>
+                <p>ADMINISTRATION / HUMAN RESOURCES</p>
+                <h1>Register Employee</h1>
+              </div>
+            </div>
           </div>
           <Link href="/admin/hr">Back to Employee Directory</Link>
         </header>

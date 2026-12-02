@@ -120,27 +120,57 @@ export async function POST(request: Request) {
     const reference = await generateRequestReference();
 
     // Save customer and request together
-    const serviceRequest = await prisma.serviceRequest.create({
-      data: {
-        reference,
-        department,
-        service,
-        description: details,
+    const serviceRequest = await prisma.$transaction(async (transaction) => {
+      const createdRequest = await transaction.serviceRequest.create({
+        data: {
+          reference,
+          department,
+          service,
+          description: details,
 
-        customer: {
-          create: {
-            fullName,
-            phone,
-            email: email || null,
+          customer: {
+            create: {
+              fullName,
+              phone,
+              email: email || null,
+            },
           },
         },
-      },
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          createdAt: true,
+        },
+      });
 
-      select: {
-        reference: true,
-        status: true,
-        createdAt: true,
-      },
+      const superAdmins = await transaction.adminUser.findMany({
+        where: { role: "SUPER_ADMIN", isActive: true },
+        select: { id: true },
+      });
+
+      if (superAdmins.length > 0) {
+        await transaction.communicationMessage.createMany({
+          data: superAdmins.map((recipient) => ({
+            recipientType: "ADMIN",
+            recipientId: recipient.id,
+            subject: "New service request submitted",
+            body: `Request ${createdRequest.reference} for ${department} / ${service} is ready for review.`,
+            category: "REQUEST",
+            channel: "IN_APP",
+            status: "DELIVERED",
+            metadata: {
+              href: `/admin/requests/${createdRequest.id}`,
+            },
+          })),
+        });
+      }
+
+      return {
+        reference: createdRequest.reference,
+        status: createdRequest.status,
+        createdAt: createdRequest.createdAt,
+      };
     });
 
     await notifySuperAdmin({

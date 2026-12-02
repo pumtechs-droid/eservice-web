@@ -1,6 +1,7 @@
-
+﻿
 "use client";
 
+import BrandLogo from "@/app/components/BrandLogo";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,11 +40,13 @@ export default function AdminLoginPage() {
       }
 
       setPassword("");
-      router.replace(
-        result.mustChangePassword
-          ? "/admin/change-password"
-          : "/admin/dashboard"
-      );
+      const destination = result.mustChangePassword
+        ? "/admin/change-password"
+        : result.admin?.role === "STAFF"
+          ? "/staff/dashboard"
+          : "/admin/dashboard";
+
+      router.replace(destination);
       router.refresh();
     } catch (error) {
       setErrorMessage(
@@ -60,7 +63,10 @@ export default function AdminLoginPage() {
     <main className="admin-login-page">
       <div className="admin-login-container">
         <Link href="/" className="admin-login-brand">
-          <span className="admin-brand-mark">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="admin-brand-mark"
+          />
           <span>
             <strong>E-SERVICE HUB</strong>
             <small>TEAM PORTAL</small>
@@ -68,7 +74,7 @@ export default function AdminLoginPage() {
         </Link>
 
         <section className="admin-login-card">
-          <div className="admin-login-icon">🔐</div>
+          <div className="admin-login-icon">ðŸ”</div>
           <p className="admin-login-eyebrow">
             SECURE STAFF & ADMIN PORTAL
           </p>
@@ -130,7 +136,7 @@ export default function AdminLoginPage() {
               className="admin-login-submit"
               disabled={isLoading}
             >
-              {isLoading ? "Authenticating..." : "Sign In Securely →"}
+              {isLoading ? "Authenticating..." : "Sign In Securely â†’"}
             </button>
           </form>
 
@@ -142,7 +148,7 @@ export default function AdminLoginPage() {
           </Link>
 
           <div className="admin-login-security">
-            <span>🛡️</span>
+            <span>ðŸ›¡ï¸</span>
             <p>
               This portal is restricted to authorised personnel.
               Never share your password or administrator session.
@@ -151,14 +157,15 @@ export default function AdminLoginPage() {
         </section>
 
         <Link href="/" className="admin-login-back">
-          ← Return to public website
+          â† Return to public website
         </Link>
 
         <footer className="admin-login-footer">
           <p>QUALITY. COMMITMENT. EXCELLENCE.</p>
-          <small>© 2026 E-SERVICE HUB & DIGITAL CYBER</small>
+          <small>Â© 2026 E-SERVICE HUB & DIGITAL CYBER</small>
         </footer>
       </div>
     </main>
   );
 }
+

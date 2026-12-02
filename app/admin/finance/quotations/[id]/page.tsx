@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import BrandLogo from "@/app/components/BrandLogo";
 
 type QuotationDetailsPageProps = {
   params: Promise<{
@@ -16,6 +17,29 @@ type QuotationDetailsPageProps = {
     sendError?: string;
   }>;
 };
+
+function getSendErrorMessage(code: string) {
+  switch (code) {
+    case "no-email":
+      return "Add a customer email address before sending this quotation.";
+    case "invalid-email":
+      return "The customer's email address is invalid. Correct it before retrying.";
+    case "smtp-config":
+      return "SMTP is not configured correctly. Required settings are SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS; SMTP_FROM and SMTP_SECURE are optional.";
+    case "smtp-rejected":
+      return "SMTP explicitly rejected the email. The quotation remains a draft and can be retried after correcting the SMTP or recipient issue.";
+    case "smtp-unknown":
+      return "SMTP did not return a definitive result. The quotation remains locked against automatic retry to prevent duplicate email; check SMTP logs before retrying.";
+    case "smtp-accepted-status-pending":
+      return "SMTP accepted the email, but the quotation status could not be updated. Do not retry; contact an administrator to reconcile the record.";
+    case "already-processing":
+      return "This quotation is already being sent or requires reconciliation. Refresh and check its delivery record.";
+    case "expired":
+      return "This quotation has expired and cannot be sent.";
+    default:
+      return "This quotation is no longer an eligible draft. Refresh and review its status.";
+  }
+}
 
 function formatCurrency(amount: unknown, currency: string) {
   return new Intl.NumberFormat("en-KE", {
@@ -123,19 +147,25 @@ async function QuotationDetailsContent({
   return (
     <main className="quotation-detail-page">
       <div className="quotation-detail-topbar">
-        <div>
-          <Link
-            href="/admin/finance/quotations"
-            className="quotation-back-link"
-          >
-            ← Back to Quotations
-          </Link>
+        <div className="quotation-detail-brand">
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className="quotation-detail-brand-logo"
+          />
+          <div>
+            <Link
+              href="/admin/finance/quotations"
+              className="quotation-back-link"
+            >
+              ← Back to Quotations
+            </Link>
 
-          <h1>Quotation Details</h1>
+            <h1>Quotation Details</h1>
 
-          <p>
-            Review the quotation and its associated service request.
-          </p>
+            <p>
+              Review the quotation and its associated service request.
+            </p>
+          </div>
         </div>
 
         <span
@@ -158,23 +188,18 @@ async function QuotationDetailsContent({
 
       {sent === "1" && (
         <div className="quotation-update-success">
-          <strong>✓ Quotation sent.</strong>
+          <strong>✓ SMTP accepted the quotation email.</strong>
           <span>
-            The sending administrator and timestamp have been recorded,
-            and an email notification is sent when Resend is configured
-            and the customer has an email address.
+            The quotation status, administrator, and acceptance time
+            have been recorded. SMTP acceptance does not confirm mailbox delivery.
           </span>
         </div>
       )}
 
-      {sendError === "1" && (
+      {sendError && (
         <div className="quotation-send-error">
           <strong>Quotation could not be sent.</strong>
-          <span>
-            It may no longer be a draft, may have expired, or may
-            already have been processed. Refresh and review its
-            current status.
-          </span>
+          <span>{getSendErrorMessage(sendError)}</span>
         </div>
       )}
 
@@ -349,7 +374,8 @@ async function QuotationDetailsContent({
         </div>
       </section>
 
-      {quotation.status === "SENT" && (
+      {(quotation.status === "SENT" ||
+        quotation.emailStatus !== "NOT_REQUESTED") && (
         <section className="quotation-detail-card">
           <h2>Quotation Sending Record</h2>
 
@@ -385,6 +411,50 @@ async function QuotationDetailsContent({
                 {quotation.sentById || "Not recorded"}
               </strong>
             </div>
+            <div>
+              <span className="quotation-detail-label">
+                EMAIL DELIVERY STATUS
+              </span>
+
+              <strong>
+                {quotation.emailStatus === "ACCEPTED"
+                  ? "Accepted by SMTP (delivery unconfirmed)"
+                  : quotation.emailStatus === "SENDING"
+                    ? "SMTP send in progress"
+                  : quotation.emailStatus === "FAILED"
+                    ? "SMTP rejected"
+                    : quotation.emailStatus === "UNKNOWN"
+                      ? "SMTP result unknown; retry blocked"
+                      : quotation.emailStatus}
+              </strong>
+            </div>
+            {quotation.emailProvider && (
+              <div>
+                <span className="quotation-detail-label">
+                  EMAIL PROVIDER
+                </span>
+
+                <strong>{quotation.emailProvider}</strong>
+              </div>
+            )}
+            {quotation.emailAcceptedAt && (
+              <div>
+                <span className="quotation-detail-label">
+                  PROVIDER ACCEPTANCE TIME
+                </span>
+
+                <strong>{formatDateTime(quotation.emailAcceptedAt)}</strong>
+              </div>
+            )}
+            {quotation.emailError && (
+              <div>
+                <span className="quotation-detail-label">
+                  EMAIL DELIVERY NOTE
+                </span>
+
+                <strong>{quotation.emailError}</strong>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -397,7 +467,8 @@ async function QuotationDetailsContent({
           Back to Register
         </Link>
 
-        {quotation.status === "DRAFT" && (
+        {quotation.status === "DRAFT" &&
+          ["NOT_REQUESTED", "FAILED"].includes(quotation.emailStatus) && (
           <>
             <Link
               href={`/admin/finance/quotations/${quotation.id}/edit`}
@@ -421,8 +492,10 @@ async function QuotationDetailsContent({
         )}
 
         <span className="quotation-detail-notice">
-          This quotation is currently{" "}
-          {quotation.status.toLowerCase().replaceAll("_", " ")}.
+          {quotation.status === "DRAFT" &&
+          ["SENDING", "UNKNOWN"].includes(quotation.emailStatus)
+            ? "Email delivery needs verification before this quotation can be retried."
+            : `This quotation is currently ${quotation.status.toLowerCase().replaceAll("_", " ")}.`}
         </span>
       </div>
     </main>

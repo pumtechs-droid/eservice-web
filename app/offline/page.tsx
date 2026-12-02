@@ -1,25 +1,21 @@
 
 "use client";
 
-import Image from "next/image";
+import BrandLogo from "@/app/components/BrandLogo";
+import styles from "./offline.module.css";
 
 export default function OfflinePage() {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#061B42] px-6 py-12">
-      <section className="w-full max-w-md rounded-2xl border border-[#F4BD32]/30 bg-white p-8 text-center shadow-2xl">
-        <Image
-          src="/icons/brand-badge.png"
-          alt="E-SERVICE HUB & DIGITAL CYBER"
-          width={112}
-          height={112}
-          className="mx-auto mb-6 rounded-full"
+    <main className={styles.page}>
+      <section className={styles.card}>
+        <BrandLogo
+          alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+          className={styles.logo}
         />
 
-        <h1 className="text-2xl font-bold text-[#061B42]">
-          You are Offline
-        </h1>
+        <h1 className={styles.title}>You are Offline</h1>
 
-        <p className="mt-4 text-sm leading-7 text-gray-600">
+        <p className={styles.description}>
           It looks like your internet connection is unavailable.
           Please reconnect to continue accessing E-SERVICE HUB
           & DIGITAL CYBER services.
@@ -27,12 +23,12 @@ export default function OfflinePage() {
 
         <button
           onClick={() => window.location.reload()}
-          className="mt-7 w-full rounded-lg bg-[#061B42] px-5 py-3 font-semibold text-white transition hover:bg-[#0B2A60]"
+          className={styles.retry}
         >
           Try Again
         </button>
 
-        <p className="mt-6 text-xs font-medium tracking-wide text-[#9A7414]">
+        <p className={styles.tagline}>
           QCE — Quality. Commitment. Excellence.
         </p>
       </section>

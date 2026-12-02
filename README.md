@@ -47,29 +47,24 @@ Official support numbers for calls, SMS, and WhatsApp:
 
 Customer payments include manual **Lipa na M-Pesa (Buy Goods and Services)** to Till **1966638**. Customers submit the M-Pesa confirmation code for administrator verification; Daraja STK Push remains a separate integration requiring its own credentials.
 
-### Administrator email alerts and password recovery
+### SMTP email, administrator alerts, and password recovery
 
-Configure these values in the Vercel Production environment:
+All automated email is sent through SMTP. Resend and Google Apps Script are not used as providers or fallbacks.
 
-- `CRON_SECRET`: long random secret used to authorize the notification retry job.
-- `APP_URL`: canonical site URL used to build administrator password-reset links. Production must use HTTPS.
+Set these variables in the local `.env.local` file (or `.env`) and separately in the Vercel project environment:
 
-Resend is the primary transactional email provider when both `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are configured. The sender must be verified with Resend. If Resend is unavailable or not configured, the application can send through the Gmail Apps Script gateway in `apps-script/Code.gs` using:
+- `SMTP_HOST` (required): SMTP server host.
+- `SMTP_PORT` (required): integer port, normally `465` for implicit TLS or `587` for STARTTLS.
+- `SMTP_USER` (required): SMTP authentication username.
+- `SMTP_PASS` (required): SMTP password or app password. Keep it private and out of source control.
+- `SMTP_FROM` (optional): verified sender address/name; defaults to `SMTP_USER`.
+- `SMTP_SECURE` (optional): `true` for implicit TLS or `false` for STARTTLS. If omitted, port `465` enables TLS and other ports do not.
+- `APP_URL` (required for administrator password reset and email logo URLs): canonical public application origin only, e.g. `https://your-production-domain` in production or `http://localhost:3000` locally. Production must use HTTPS.
+- `CRON_SECRET` (required for scheduled notification retries): a long random secret used only by `/api/cron/notifications` as its Bearer authorization value.
 
-- `GOOGLE_APPS_SCRIPT_URL`: the deployed Apps Script web app URL ending in `/exec`.
-- `GOOGLE_APPS_SCRIPT_SECRET`: a randomly generated shared secret. Store the same value as the Apps Script project property `EMAIL_WEBHOOK_SECRET`; do not commit or share it.
+The local files are loaded by Next.js and must remain untracked. Configure Production and Preview variables separately in Vercel; local `.env*` values are not automatically deployed. Redeploy after changing hosted environment variables. Do not paste SMTP credentials or `CRON_SECRET` into chat.
 
-To enable the Gmail fallback:
-
-1. Create an Apps Script project while signed in to the Gmail account that should send the alerts, and copy `apps-script/Code.gs` into its editor.
-2. Show the `appsscript.json` manifest in the Apps Script editor and copy `apps-script/appsscript.json` into it. This limits the script's requested OAuth permission to sending email.
-3. In **Project Settings → Script Properties**, add `EMAIL_WEBHOOK_SECRET` with a long random value.
-4. Run `authorizeEmailSending` from the editor and approve the send-mail permission for the Google account that should send notifications.
-5. Deploy as a web app that executes as the script owner and is accessible to anyone. The secret check in the script protects the endpoint; keep the deployment URL and secret private.
-6. Add the deployment URL and the same secret to Vercel Production as `GOOGLE_APPS_SCRIPT_URL` and `GOOGLE_APPS_SCRIPT_SECRET`.
-7. Redeploy after adding or changing environment variables. Apps Script sends from the authorized Gmail account and is subject to Google's daily sending quota.
-
-System-change and sign-in/security alerts are sent to `aylatechs.hub@gmail.com`. Failed sign-ins are grouped into a single alert per account per 15-minute window. Unsent alerts are retained and retried by the Vercel cron job daily (the Hobby-plan-compatible schedule).
+The application considers an email accepted only after SMTP accepts the recipient. This does not confirm delivery to the recipient's mailbox. SMTP notifications go to `aylatechs.hub@gmail.com`; failed queue items remain available for retry by the scheduled cron job.
 
 Vercel Production deployments apply pending SQL migrations with `prisma migrate deploy` before building the app, using the Production `DATABASE_URL`. Preview and local builds do not run migrations. For manual migration work, run `npx prisma migrate deploy --config prisma7.config.ts` only after verifying the configured database target. Never paste API keys, shared secrets, or database URLs into chat or source control.
 

@@ -1,4 +1,6 @@
 
+import BrandLogo from "@/app/components/BrandLogo";
+import CommunicationCenter from "@/app/components/CommunicationCenter";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -150,7 +152,10 @@ async function AdminDashboardContent() {
     <main className="esh-dashboard">
       <aside className="esh-sidebar">
         <Link href="/admin/dashboard" className="esh-brand">
-          <span className="esh-logo">ESH</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="esh-logo"
+          />
           <strong>E-SERVICE HUB</strong>
           <small>& DIGITAL CYBER</small>
           <span className="esh-tagline">
@@ -246,7 +251,7 @@ async function AdminDashboardContent() {
           </div>
 
           <div className="esh-welcome-mark">
-            <span>ESH</span>
+            <BrandLogo alt="E-SERVICE HUB & DIGITAL CYBER logo" />
             <small>QUALITY. COMMITMENT. EXCELLENCE.</small>
           </div>
         </section>
@@ -278,6 +283,8 @@ async function AdminDashboardContent() {
             </article>
           ))}
         </section>
+
+        <CommunicationCenter audience="admin" />
 
         <section className="esh-content-grid">
           <article className="esh-panel esh-performance">

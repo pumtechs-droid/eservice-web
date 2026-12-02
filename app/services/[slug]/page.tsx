@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import BrandLogo from "@/app/components/BrandLogo";
 import {
   createWhatsAppUrl,
   OFFICIAL_CONTACTS,
@@ -121,8 +122,14 @@ async function ServicePageContent({
     <main className="service-page">
       <header className="service-header">
         <Link href="/" className="service-brand">
-          E-SERVICE HUB
-          <span>& DIGITAL CYBER</span>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER official logo"
+            className="service-brand-logo"
+          />
+          <span className="service-brand-copy">
+            E-SERVICE HUB
+            <span>& DIGITAL CYBER</span>
+          </span>
         </Link>
 
         <Link href="/" className="back-home">

@@ -2,7 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { notifySuperAdmin } from "@/lib/system-notifications";
 import {
+  getSmtpFailureCode,
+  getSmtpResponseCode,
   isTransactionalEmailConfigured,
   sendAdminPasswordResetEmail,
   SUPER_ADMIN_EMAIL,
@@ -30,20 +33,33 @@ export async function POST(request: NextRequest) {
   if (!isTransactionalEmailConfigured()) {
     return response(
       false,
-      "Password recovery email is not configured. Please contact the site administrator.",
+      "Password recovery email via SMTP is not configured. Please contact the site administrator.",
       503
     );
   }
 
   try {
-    const appUrl = new URL(
-      process.env.APP_URL || "https://eservice-web.vercel.app"
-    );
+    const appUrlValue = process.env.APP_URL?.trim();
+    if (!appUrlValue) {
+      console.error("ADMIN_PASSWORD_RESET_APP_URL_MISSING");
+      return response(
+        false,
+        "Password recovery is not configured. Please contact the site administrator.",
+        503
+      );
+    }
+
+    const appUrl = new URL(appUrlValue);
     if (
-      process.env.NODE_ENV === "production" &&
-      appUrl.protocol !== "https:"
+      appUrl.username ||
+      appUrl.password ||
+      appUrl.search ||
+      appUrl.hash ||
+      appUrl.pathname !== "/" ||
+      (process.env.NODE_ENV === "production" &&
+        appUrl.protocol !== "https:")
     ) {
-      throw new Error("APP_URL must use HTTPS in production.");
+      throw new Error("APP_URL must be a public origin without credentials, path, query, or fragment; production must use HTTPS.");
     }
 
     const admin = await prisma.adminUser.findUnique({
@@ -119,6 +135,12 @@ export async function POST(request: NextRequest) {
 
     try {
       await sendAdminPasswordResetEmail(resetUrl.toString());
+      await notifySuperAdmin({
+        eventType: "ADMIN_PASSWORD_RESET_REQUESTED",
+        subject: "Administrator password recovery requested",
+        details: { account: admin.email, status: "Reset email accepted by SMTP" },
+        dedupeKey: `admin-password-reset-requested:${admin.id}:${now.getTime()}`,
+      });
     } catch (error) {
       await prisma.adminUser.updateMany({
         where: {
@@ -130,7 +152,10 @@ export async function POST(request: NextRequest) {
           passwordResetExpiresAt: null,
         },
       });
-      console.error("ADMIN_PASSWORD_RESET_EMAIL_ERROR:", error);
+      console.error("ADMIN_PASSWORD_RESET_EMAIL_ERROR:", {
+        errorCode: getSmtpFailureCode(error),
+        responseCode: getSmtpResponseCode(error),
+      });
       return response(
         false,
         "The reset email could not be sent. Please try again later.",
@@ -144,7 +169,9 @@ export async function POST(request: NextRequest) {
       202
     );
   } catch (error) {
-    console.error("ADMIN_PASSWORD_RESET_REQUEST_ERROR:", error);
+    console.error("ADMIN_PASSWORD_RESET_REQUEST_ERROR:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return response(
       false,
       "Unable to process the password reset request. Please try again later.",

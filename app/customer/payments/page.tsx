@@ -1,5 +1,6 @@
 "use client";
 
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -129,7 +130,10 @@ export default function CustomerPaymentsPage() {
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.brand}>
-            <span className={styles.brandIcon}>ESH</span>
+            <BrandLogo
+              alt="E-SERVICE HUB & DIGITAL CYBER logo"
+              className={styles.brandIcon}
+            />
             <span className={styles.brandText}>
               E-SERVICE HUB
               <small>&amp; DIGITAL CYBER</small>

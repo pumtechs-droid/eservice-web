@@ -204,6 +204,7 @@ export async function POST(
       where: {
         id,
         status: "DRAFT",
+        emailStatus: { in: ["NOT_REQUESTED", "FAILED"] },
       },
       data: {
         amount: amount.toFixed(2),

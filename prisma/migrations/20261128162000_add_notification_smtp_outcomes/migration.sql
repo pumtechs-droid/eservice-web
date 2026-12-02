@@ -1,0 +1,2 @@
+ALTER TYPE "SystemNotificationStatus" ADD VALUE IF NOT EXISTS 'ACCEPTED';
+ALTER TYPE "SystemNotificationStatus" ADD VALUE IF NOT EXISTS 'UNKNOWN';

@@ -36,6 +36,8 @@
 .esh-logo {
   width: 83px;
   height: 83px;
+  object-fit: contain;
+  object-position: center;
   display: grid;
   place-items: center;
   border: 3px solid var(--esh-gold);
@@ -314,6 +316,16 @@
   text-align: center;
   flex-shrink: 0;
   color: var(--esh-gold);
+}
+
+.esh-welcome-mark img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  object-position: center;
+  border: 2px solid var(--esh-gold);
+  border-radius: 50%;
+  background: var(--esh-navy);
 }
 
 .esh-welcome-mark span {

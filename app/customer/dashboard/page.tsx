@@ -1,3 +1,5 @@
+import BrandLogo from "@/app/components/BrandLogo";
+import CommunicationCenter from "@/app/components/CommunicationCenter";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -37,7 +39,10 @@ export default async function CustomerDashboardPage() {
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.brand}>
-            <span className={styles.brandIcon}>ESH</span>
+            <BrandLogo
+              alt="E-SERVICE HUB & DIGITAL CYBER logo"
+              className={styles.brandIcon}
+            />
             <span className={styles.brandText}>
               E-SERVICE HUB
               <small>&amp; DIGITAL CYBER</small>
@@ -82,6 +87,8 @@ export default async function CustomerDashboardPage() {
             <strong>{confirmedPayments}</strong>
           </article>
         </section>
+
+        <CommunicationCenter audience="customer" />
 
         <section>
           <div className={styles.sectionHeading}>

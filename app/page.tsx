@@ -1,4 +1,5 @@
 
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import {
   createWhatsAppUrl,
@@ -175,8 +176,7 @@ export default function Home() {
       {/* MAIN WEBSITE HEADER */}
       <header className="site-header">
         <a href="#home" className="brand">
-          <img
-            src="/logo.jpeg"
+          <BrandLogo
             alt="E-SERVICE HUB & DIGITAL CYBER official logo"
             className="brand-logo"
           />
@@ -262,8 +262,7 @@ export default function Home() {
           <div className="visual-orbit orbit-two"></div>
 
           <div className="hero-logo-frame">
-            <img
-              src="/logo.jpeg"
+            <BrandLogo
               alt="E-SERVICE HUB and DIGITAL CYBER QCE logo"
               className="hero-logo"
             />
@@ -402,7 +401,7 @@ export default function Home() {
       <section className="about-section" id="about">
         <div className="about-visual">
           <div className="about-brand-card">
-            <img src="/logo.jpeg" alt="E-SERVICE HUB QCE brand" />
+            <BrandLogo alt="E-SERVICE HUB QCE brand" />
           </div>
         </div>
 
@@ -518,8 +517,7 @@ export default function Home() {
       {/* FOOTER */}
       <footer className="site-footer">
         <a href="#home" className="brand footer-brand">
-          <img
-            src="/logo.jpeg"
+          <BrandLogo
             alt="E-SERVICE HUB official logo"
             className="footer-logo"
           />

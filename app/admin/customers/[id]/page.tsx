@@ -1,4 +1,5 @@
 
+import BrandLogo from "@/app/components/BrandLogo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -134,7 +135,10 @@ async function CustomerProfileContent({
     <main className="admin-dashboard customer-profile-layout">
       <aside className="admin-sidebar">
         <Link href="/admin/dashboard" className="admin-brand">
-          <strong>ESH</strong>
+          <BrandLogo
+            alt="E-SERVICE HUB & DIGITAL CYBER logo"
+            className="admin-brand-mark"
+          />
 
           <span>
             E-SERVICE HUB

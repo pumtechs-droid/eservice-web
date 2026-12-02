@@ -1,7 +1,15 @@
-﻿import "server-only";
+import "server-only";
+
+import { dispatchEventRecipients, retryPendingRecipientEmails } from "@/lib/notification-dispatcher";
 
 import { prisma } from "@/lib/prisma";
-import { sendAdminNotificationEmail } from "@/lib/email";
+import {
+  getSmtpFailureCode,
+  getSmtpResponseCode,
+  isSmtpFailureDefinitelyRejected,
+  sendAdminNotificationEmail,
+  SUPER_ADMIN_EMAIL,
+} from "@/lib/email";
 
 type NotificationDetails = Record<
   string,
@@ -14,6 +22,7 @@ type AdminSystemEventType =
   | "ADMIN_LOGOUT"
   | "ADMIN_PASSWORD_CHANGED"
   | "ADMIN_PASSWORD_RESET_COMPLETED"
+  | "ADMIN_PASSWORD_RESET_REQUESTED"
   | "CMS_CONTENT_CREATED"
   | "CMS_CONTENT_UPDATED"
   | "CMS_CONTENT_DELETED"
@@ -47,6 +56,18 @@ export type AdminSystemEvent = {
 const STALE_LOCK_AGE_MS = 10 * 60 * 1000;
 const MAX_RETRY_DELAY_MINUTES = 6 * 60;
 
+function getErrorCode(error: unknown) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+  ) {
+    return error.code;
+  }
+  return "UNKNOWN_ERROR";
+}
+
 function sanitizeDetails(details: NotificationDetails) {
   const safeDetails: NotificationDetails = {};
 
@@ -79,16 +100,38 @@ function getEmailDetails(details: unknown): Record<string, string> {
   );
 }
 
+function getAdminNotificationDestination(eventType: AdminSystemEventType) {
+  if (eventType.startsWith("SERVICE_REQUEST") || eventType.startsWith("REQUEST_")) {
+    return { category: "REQUEST", href: "/admin/requests" };
+  }
+  if (eventType.startsWith("QUOTATION_")) {
+    return { category: "FINANCE", href: "/admin/finance/quotations" };
+  }
+  if (eventType.startsWith("MANUAL_PAYMENT") || eventType.startsWith("MPESA_")) {
+    return { category: "FINANCE", href: "/admin/finance" };
+  }
+  if (eventType.startsWith("EMPLOYEE_")) {
+    return { category: "HR", href: "/admin/hr" };
+  }
+  if (eventType.startsWith("PERSONNEL_ACCOUNT_")) {
+    return { category: "STAFF", href: "/admin/staff" };
+  }
+  if (eventType.startsWith("CMS_")) {
+    return { category: "CMS", href: "/admin/cms" };
+  }
+  if (eventType.startsWith("CUSTOMER_")) {
+    return { category: "CUSTOMER", href: "/admin/customers" };
+  }
+  return { category: "SECURITY", href: "/admin/settings" };
+}
+
 async function dispatchNotification(id: string) {
   const now = new Date();
-  const staleLockBefore = new Date(now.getTime() - STALE_LOCK_AGE_MS);
   const claim = await prisma.systemNotification.updateMany({
     where: {
       id,
-      OR: [
-        { status: "PENDING", availableAt: { lte: now } },
-        { status: "PROCESSING", lockedAt: { lt: staleLockBefore } },
-      ],
+      status: "PENDING",
+      availableAt: { lte: now },
     },
     data: {
       status: "PROCESSING",
@@ -123,7 +166,7 @@ async function dispatchNotification(id: string) {
     await prisma.systemNotification.update({
       where: { id },
       data: {
-        status: "SENT",
+        status: "ACCEPTED",
         sentAt: new Date(),
         lockedAt: null,
         lastError: null,
@@ -132,8 +175,11 @@ async function dispatchNotification(id: string) {
 
     return true;
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unknown email delivery error.";
+    const explicitlyRejected = isSmtpFailureDefinitelyRejected(error);
+    const state = explicitlyRejected ? "PENDING" : "UNKNOWN";
+    const message = explicitlyRejected
+      ? `SMTP rejected the message (${getSmtpFailureCode(error)}).`
+      : `SMTP outcome is unknown (${getSmtpFailureCode(error)}); automatic retry is disabled.`;
     const delayMinutes = Math.min(
       2 ** Math.min(Math.max(notification.attempts, 1) - 1, 8),
       MAX_RETRY_DELAY_MINUTES
@@ -143,8 +189,10 @@ async function dispatchNotification(id: string) {
       await prisma.systemNotification.update({
         where: { id },
         data: {
-          status: "PENDING",
-          availableAt: new Date(Date.now() + delayMinutes * 60_000),
+          status: state,
+          ...(explicitlyRejected
+            ? { availableAt: new Date(Date.now() + delayMinutes * 60_000) }
+            : {}),
           lockedAt: null,
           lastError: message.slice(0, 500),
         },
@@ -152,13 +200,14 @@ async function dispatchNotification(id: string) {
     } catch (updateError) {
       console.error(
         "SUPER_ADMIN_NOTIFICATION_RETRY_SCHEDULE_ERROR:",
-        updateError
+        { notificationId: id, errorCode: getErrorCode(updateError) }
       );
     }
 
     console.error("SUPER_ADMIN_NOTIFICATION_DELIVERY_ERROR:", {
       notificationId: id,
-      error,
+      errorCode: getSmtpFailureCode(error),
+      responseCode: getSmtpResponseCode(error),
     });
 
     return false;
@@ -170,44 +219,82 @@ export async function notifySuperAdmin(event: AdminSystemEvent) {
   let notificationId: string;
 
   try {
-    const notification = event.dedupeKey
-      ? await prisma.systemNotification.upsert({
-          where: { dedupeKey: event.dedupeKey },
-          create: {
-            eventType: event.eventType,
-            subject: event.subject.slice(0, 200),
-            details,
-            dedupeKey: event.dedupeKey,
-          },
-          update: {
-            occurrences: { increment: 1 },
-          },
-          select: { id: true },
-        })
-      : await prisma.systemNotification.create({
-          data: {
-            eventType: event.eventType,
-            subject: event.subject.slice(0, 200),
-            details,
-          },
-          select: { id: true },
-        });
+    notificationId = await prisma.$transaction(async (transaction) => {
+      const notification = event.dedupeKey
+        ? await transaction.systemNotification.upsert({
+            where: { dedupeKey: event.dedupeKey },
+            create: {
+              eventType: event.eventType,
+              subject: event.subject.slice(0, 200),
+              details,
+              dedupeKey: event.dedupeKey,
+            },
+            update: {
+              occurrences: { increment: 1 },
+            },
+            select: { id: true, occurrences: true },
+          })
+        : await transaction.systemNotification.create({
+            data: {
+              eventType: event.eventType,
+              subject: event.subject.slice(0, 200),
+              details,
+            },
+            select: { id: true, occurrences: true },
+          });
+      const destination = getAdminNotificationDestination(event.eventType);
+      const eventLabel = event.eventType.toLowerCase().replaceAll("_", " ");
 
-    notificationId = notification.id;
+      await transaction.communicationMessage.upsert({
+        where: { sourceSystemNotificationId: notification.id },
+        create: {
+          recipientType: "ADMIN",
+          recipientEmail: SUPER_ADMIN_EMAIL.toLowerCase(),
+          subject: event.subject.slice(0, 200),
+          body:
+            notification.occurrences > 1
+              ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
+              : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
+          category: destination.category,
+          channel: "IN_APP",
+          status: "DELIVERED",
+          sourceSystemNotificationId: notification.id,
+          metadata: { href: destination.href },
+        },
+        update: {
+          subject: event.subject.slice(0, 200),
+          body:
+            notification.occurrences > 1
+              ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
+              : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
+          category: destination.category,
+          readAt: null,
+          createdAt: new Date(),
+          metadata: { href: destination.href },
+        },
+      });
+
+      return notification.id;
+    });
   } catch (error) {
     console.error("SUPER_ADMIN_NOTIFICATION_QUEUE_ERROR:", {
       eventType: event.eventType,
-      error,
+      errorCode: getErrorCode(error),
     });
     return;
   }
 
   try {
     await dispatchNotification(notificationId);
+    await dispatchEventRecipients(notificationId, {
+      eventType: event.eventType,
+      subject: event.subject,
+      details,
+    });
   } catch (error) {
     console.error("SUPER_ADMIN_NOTIFICATION_DISPATCH_ERROR:", {
       notificationId,
-      error,
+      errorCode: getErrorCode(error),
     });
   }
 }
@@ -215,12 +302,24 @@ export async function notifySuperAdmin(event: AdminSystemEvent) {
 export async function retryPendingAdminNotifications() {
   const now = new Date();
   const staleLockBefore = new Date(now.getTime() - STALE_LOCK_AGE_MS);
+
+  await prisma.systemNotification.updateMany({
+    where: {
+      status: "PROCESSING",
+      lockedAt: { lt: staleLockBefore },
+    },
+    data: {
+      status: "UNKNOWN",
+      lockedAt: null,
+      lastError:
+        "SMTP outcome is unknown after an interrupted send; automatic retry is disabled.",
+    },
+  });
+
   const pending = await prisma.systemNotification.findMany({
     where: {
-      OR: [
-        { status: "PENDING", availableAt: { lte: now } },
-        { status: "PROCESSING", lockedAt: { lt: staleLockBefore } },
-      ],
+      status: "PENDING",
+      availableAt: { lte: now },
     },
     orderBy: { createdAt: "asc" },
     take: 25,
@@ -234,6 +333,8 @@ export async function retryPendingAdminNotifications() {
     }
   }
 
-  return processed;
+  const recipientEmailsProcessed = await retryPendingRecipientEmails();
+  return processed + recipientEmailsProcessed;
 }
+
 

@@ -26,7 +26,9 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
-    console.error("SUPER_ADMIN_NOTIFICATION_RETRY_ERROR:", error);
+    console.error("SUPER_ADMIN_NOTIFICATION_RETRY_ERROR:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json(
       { success: false, message: "Notification retry failed." },
       { status: 500, headers: { "Cache-Control": "no-store" } }
