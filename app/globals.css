@@ -776,6 +776,216 @@ a {
   }
 }
 
+.staff-workforce-panel {
+  margin-bottom: 24px;
+  padding: 24px;
+  border: 1px solid #e5eaf1;
+  border-radius: 14px;
+  background: #fff;
+  color: #14233f;
+}
+
+.staff-workforce-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff-workforce-heading span:first-child {
+  color: #a77b13;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.staff-workforce-heading h2 {
+  margin: 8px 0;
+  font-size: 22px;
+}
+
+.staff-workforce-heading p,
+.staff-workforce-profile p,
+.staff-workforce-panel p {
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.staff-workforce-status {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #edf8f1;
+  color: #17633b;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.staff-workforce-profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 2px 18px;
+  margin: 15px 0 22px;
+  padding: 12px 16px;
+  border-radius: 9px;
+  background: #f7f9fc;
+}
+
+.staff-workforce-profile p {
+  margin: 5px 0;
+}
+
+.staff-workforce-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr);
+  gap: 18px;
+}
+
+.staff-workforce-grid > section,
+.staff-workforce-reviews {
+  padding: 17px;
+  border: 1px solid #e8edf3;
+  border-radius: 10px;
+}
+
+.staff-workforce-grid h3,
+.staff-workforce-reviews h3 {
+  margin: 0 0 10px;
+  color: #17345c;
+  font-size: 14px;
+}
+
+.staff-workforce-grid article,
+.staff-workforce-reviews article {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #edf0f5;
+}
+
+.staff-workforce-grid article > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+
+.staff-workforce-grid article span,
+.staff-workforce-reviews article span {
+  color: #718096;
+  font-size: 11px;
+}
+
+.staff-workforce-grid article p,
+.staff-workforce-reviews article p {
+  margin: 2px 0;
+}
+
+.staff-workforce-buttons {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.staff-workforce-buttons button {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid #dce3ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #17345c;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.staff-workforce-reviews {
+  margin-top: 18px;
+}
+
+@media (max-width: 700px) {
+  .staff-workforce-panel {
+    padding: 16px;
+  }
+
+  .staff-workforce-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-workforce-grid article {
+    flex-direction: column;
+  }
+
+  .staff-workforce-heading {
+    flex-direction: column;
+  }
+}
+
+.request-employee-assignment {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #e5eaf1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.request-employee-assignment h3 {
+  margin: 0;
+  color: #17345c;
+  font-size: 14px;
+}
+
+.request-employee-assignment > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.request-employee-assignment select,
+.request-employee-assignment button,
+.customer-rating-form select,
+.customer-rating-form input,
+.customer-rating-form button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #17345c;
+  font: inherit;
+}
+
+.customer-rating-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.customer-rating-form label {
+  display: grid;
+  gap: 4px;
+  color: #52647c;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.customer-rating-form button,
+.request-employee-assignment button {
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.customer-rating-form [role="alert"],
+.request-employee-assignment [role="alert"] {
+  color: #a32929;
+  font-size: 11px;
+}
+
 @media (max-width: 380px) {
   .hero h1 {
     font-size: 39px;
@@ -9972,5 +10182,233 @@ a {
   .official-contact-dock {
     right: 12px;
     bottom: 12px;
+  }
+}
+
+.workforce-operations,
+.workforce-employee-card {
+  margin-top: 20px;
+}
+
+.workforce-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.workforce-forms details {
+  padding: 16px;
+  border: 1px solid #e5eaf1;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+
+.workforce-forms summary {
+  color: #17345c;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.workforce-forms form,
+.workforce-edit-form {
+  display: grid;
+  gap: 11px;
+  margin-top: 14px;
+}
+
+.workforce-forms label,
+.workforce-edit-form label {
+  display: grid;
+  gap: 5px;
+  color: #52647c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.workforce-forms input,
+.workforce-forms select,
+.workforce-forms textarea,
+.workforce-edit-form input,
+.workforce-edit-form select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  background: white;
+  color: #152b4d;
+  font: inherit;
+}
+
+.workforce-forms button,
+.workforce-record-actions > button,
+.workforce-action-row button,
+.workforce-edit-form button {
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #17345c;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.workforce-forms button:hover,
+.workforce-record-actions > button:hover,
+.workforce-action-row button:hover,
+.workforce-edit-form button:hover {
+  border-color: #b88712;
+  background: #fffaf0;
+}
+
+.workforce-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workforce-record-actions {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 180px;
+}
+
+.workforce-edit-form {
+  min-width: min(100%, 300px);
+  padding: 12px;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.employee-photo-upload {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.employee-photo-preview {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: #eaf0fa;
+  object-fit: cover;
+}
+
+.employee-photo-placeholder {
+  display: grid;
+  place-items: center;
+  color: #52647c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.employee-photo-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.employee-photo-controls label {
+  display: grid;
+  gap: 5px;
+  color: #52647c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.employee-photo-controls input[type="file"] {
+  max-width: 100%;
+  color: #52647c;
+  font-size: 11px;
+}
+
+.employee-photo-controls small {
+  color: #7c899b;
+  font-size: 10px;
+}
+
+.employee-photo-controls [role="alert"] {
+  color: #a51f2b;
+  font-size: 11px;
+}
+
+.workforce-pending-leaves {
+  margin-top: 20px;
+}
+
+.workforce-pending-leaves h4 {
+  color: #17345c;
+}
+
+.workforce-pending-leaves article,
+.workforce-recent-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid #edf0f5;
+}
+
+.workforce-pending-leaves article > div:first-child,
+.workforce-recent-list > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.workforce-pending-leaves article span,
+.workforce-recent-list span,
+.workforce-recent-list small,
+.workforce-note {
+  color: #718096;
+  font-size: 11px;
+}
+
+.workforce-employee-card .admin-personnel-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  object-fit: cover;
+}
+
+.workforce-employee-card .admin-personnel-account-status small {
+  display: block;
+  margin-top: 5px;
+  color: #8a5b08;
+  font-size: 10px;
+}
+
+.admin-personnel-stats .admin-personnel-stat strong {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .workforce-record-actions {
+    width: 100%;
+  }
+
+  .workforce-edit-form {
+    min-width: 0;
+  }
+
+  .workforce-pending-leaves article {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

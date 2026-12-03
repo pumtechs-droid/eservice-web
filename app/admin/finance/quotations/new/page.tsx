@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 
 async function NewQuotationContent() {
   const session = await getAdminSession();
@@ -26,10 +27,7 @@ async function NewQuotationContent() {
     redirect("/admin/login");
   }
 
-  if (
-    currentAdmin.role !== "SUPER_ADMIN" &&
-    currentAdmin.role !== "ADMIN"
-  ) {
+  if (!hasPermission(currentAdmin.role, "finance:manage")) {
     redirect("/admin/dashboard");
   }
 

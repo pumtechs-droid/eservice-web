@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 import BrandLogo from "@/app/components/BrandLogo";
 import styles from "../system-pages.module.css";
 
@@ -13,6 +14,7 @@ export default async function AnalyticsPage() {
   if (!session) redirect("/admin/login");
   const admin = await prisma.adminUser.findUnique({ where: { id: session.id }, select: { role: true, isActive: true } });
   if (!admin || !admin.isActive) redirect("/admin/login");
+  if (!hasPermission(admin.role, "analytics:read")) redirect("/admin/dashboard");
 
   const [requests, customers, quotations, payments, staff] = await Promise.all([
     prisma.serviceRequest.count(),
@@ -52,9 +54,11 @@ export default async function AnalyticsPage() {
         </div>
         <article className={styles.section}>
           <p className={styles.cardLabel}>Confirmed payment value</p>
-          <strong className={styles.cardValue}>
-            KES {Number(payments._sum.amount ?? 0).toLocaleString("en-KE", { minimumFractionDigits: 2 })}
-          </strong>
+          {hasPermission(admin.role, "finance:manage") ? (
+            <strong className={styles.cardValue}>
+              KES {Number(payments._sum.amount ?? 0).toLocaleString("en-KE", { minimumFractionDigits: 2 })}
+            </strong>
+          ) : <p>Financial figures are restricted to authorised finance roles.</p>}
         </article>
       </div>
     </main>

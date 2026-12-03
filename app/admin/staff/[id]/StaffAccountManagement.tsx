@@ -4,7 +4,13 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-type AdminRole = "SUPER_ADMIN" | "ADMIN" | "STAFF";
+type AdminRole =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "MANAGER"
+  | "SUPERVISOR"
+  | "ACCOUNTANT"
+  | "STAFF";
 
 type Props = {
   personnelId: string;
@@ -40,10 +46,7 @@ export default function StaffAccountManagement({
 
   const isSuperAdmin = currentAdminRole === "SUPER_ADMIN";
 
-  const canManage =
-    isSuperAdmin ||
-    (currentAdminRole === "ADMIN" &&
-      personnelRole === "STAFF");
+  const canManage = isSuperAdmin;
 
   const canManageAccess = isSuperAdmin && !isOwnAccount;
 
@@ -201,7 +204,10 @@ export default function StaffAccountManagement({
               disabled={!canManageAccess || loading}
             >
               <option value="STAFF">STAFF</option>
-              <option value="ADMIN">ADMIN</option>
+              <option value="MANAGER">MANAGER</option>
+              <option value="SUPERVISOR">SUPERVISOR</option>
+              <option value="ACCOUNTANT">ACCOUNTANT</option>
+              <option value="ADMIN">LEGACY MANAGER</option>
               <option value="SUPER_ADMIN" disabled>
                 SUPER ADMIN
               </option>

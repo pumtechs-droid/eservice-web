@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 async function authorized() {
   const session = await getAdminSession();
@@ -15,7 +16,7 @@ async function authorized() {
 
 export async function GET() {
   const admin = await authorized();
-  if (!admin || !admin.isActive) {
+  if (!admin || !admin.isActive || !hasPermission(admin.role, "cms:manage")) {
     return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
   }
   const content = await prisma.cmsContent.findMany({ orderBy: { updatedAt: "desc" } });
@@ -24,13 +25,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const admin = await authorized();
-  if (!admin || !admin.isActive) {
+  if (!admin || !admin.isActive || !hasPermission(admin.role, "cms:manage")) {
     return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
   }
-  if (!["SUPER_ADMIN", "ADMIN"].includes(admin.role)) {
-    return NextResponse.json({ success: false, message: "Not authorised." }, { status: 403 });
-  }
-
   const body = await request.json();
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";

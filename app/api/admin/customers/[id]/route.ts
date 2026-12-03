@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 type RouteContext = {
   params: Promise<{
@@ -86,10 +87,7 @@ export async function PATCH(
       );
     }
 
-    if (
-      currentAdmin.role !== "SUPER_ADMIN" &&
-      currentAdmin.role !== "ADMIN"
-    ) {
+    if (!hasPermission(currentAdmin.role, "customers:manage")) {
       return respond(
         {
           success: false,

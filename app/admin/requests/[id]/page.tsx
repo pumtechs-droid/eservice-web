@@ -6,7 +6,9 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 import RequestManagement from "./RequestManagement";
+import RequestEmployeeAssignment from "./RequestEmployeeAssignment";
 
 type RequestDetailsPageProps = {
   params: Promise<{ id: string }>;
@@ -28,12 +30,14 @@ async function RequestDetailsContent({
     select: {
       id: true,
       isActive: true,
+      role: true,
     },
   });
 
   if (!admin || !admin.isActive) {
     redirect("/admin/login");
   }
+  if (!hasPermission(admin.role, "requests:manage")) redirect("/admin/dashboard");
 
   const { id } = await params;
 
@@ -49,6 +53,8 @@ async function RequestDetailsContent({
       status: true,
       createdAt: true,
       updatedAt: true,
+      assignedEmployeeId: true,
+      assignedEmployee: { select: { fullName: true, staffId: true } },
       customer: {
         select: {
           fullName: true,
@@ -63,6 +69,12 @@ async function RequestDetailsContent({
   if (!request) {
     notFound();
   }
+  const employees = await prisma.employee.findMany({
+    where: { employmentStatus: "ACTIVE", approvalStatus: "APPROVED" },
+    orderBy: { fullName: "asc" },
+    take: 200,
+    select: { id: true, fullName: true, staffId: true },
+  });
 
   function formatStatus(status: string) {
     return status.replaceAll("_", " ");
@@ -307,6 +319,12 @@ async function RequestDetailsContent({
               </p>
             </div>
           </div>
+
+          <RequestEmployeeAssignment
+            requestId={request.id}
+            employeeId={request.assignedEmployeeId}
+            employees={employees}
+          />
 
           <RequestManagement
             requestId={request.id}

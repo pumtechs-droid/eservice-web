@@ -4,7 +4,13 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-type AdminRole = "SUPER_ADMIN" | "ADMIN" | "STAFF";
+type AdminRole =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "MANAGER"
+  | "SUPERVISOR"
+  | "ACCOUNTANT"
+  | "STAFF";
 
 type Props = {
   currentRole: AdminRole;
@@ -16,7 +22,7 @@ export default function StaffCreateForm({ currentRole }: Props) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"ADMIN" | "STAFF">("STAFF");
+  const [role, setRole] = useState<Exclude<AdminRole, "SUPER_ADMIN">>("STAFF");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -168,14 +174,18 @@ export default function StaffCreateForm({ currentRole }: Props) {
               id="staffRole"
               value={role}
               onChange={(event) =>
-                setRole(event.target.value as "ADMIN" | "STAFF")
+                setRole(event.target.value as Exclude<AdminRole, "SUPER_ADMIN">)
               }
               required
             >
               <option value="STAFF">Staff Member</option>
-
               {currentRole === "SUPER_ADMIN" && (
-                <option value="ADMIN">Administrator</option>
+                <>
+                  <option value="MANAGER">Manager</option>
+                  <option value="SUPERVISOR">Supervisor</option>
+                  <option value="ACCOUNTANT">Accountant</option>
+                  <option value="ADMIN">Legacy Manager</option>
+                </>
               )}
             </select>
 

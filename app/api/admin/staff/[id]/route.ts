@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 type StaffRouteContext = {
   params: Promise<{
@@ -11,7 +12,7 @@ type StaffRouteContext = {
   }>;
 };
 
-const allowedRoles = ["ADMIN", "STAFF"] as const;
+const allowedRoles = ["ADMIN", "MANAGER", "SUPERVISOR", "ACCOUNTANT", "STAFF"] as const;
 
 type EditableRole = (typeof allowedRoles)[number];
 
@@ -213,10 +214,7 @@ export async function PATCH(
           throw new Error("ADMIN_ACCOUNT_UNAVAILABLE");
         }
 
-        if (
-          currentAdmin.role !== "SUPER_ADMIN" &&
-          currentAdmin.role !== "ADMIN"
-        ) {
+        if (!hasPermission(currentAdmin.role, "staff-accounts:manage")) {
           throw new Error("PERSONNEL_PERMISSION_DENIED");
         }
 
@@ -237,22 +235,6 @@ export async function PATCH(
 
         if (!existingPersonnel) {
           throw new Error("PERSONNEL_NOT_FOUND");
-        }
-
-        // ADMIN accounts may only manage STAFF accounts.
-        if (
-          currentAdmin.role === "ADMIN" &&
-          existingPersonnel.role !== "STAFF"
-        ) {
-          throw new Error("HIGHER_LEVEL_ACCOUNT_RESTRICTED");
-        }
-
-        // ADMIN accounts may only update STAFF names and emails.
-        if (
-          currentAdmin.role === "ADMIN" &&
-          (hasRole || hasIsActive)
-        ) {
-          throw new Error("ROLE_STATUS_PERMISSION_DENIED");
         }
 
         // Nobody can change their own role or activation status.

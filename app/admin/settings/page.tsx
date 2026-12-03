@@ -10,6 +10,7 @@ import {
   SUPER_ADMIN_EMAIL,
 } from "@/lib/email";
 import { MPESA_TILL_NUMBER } from "@/lib/payment-config";
+import { hasPermission } from "@/lib/authorization";
 import styles from "../system-pages.module.css";
 
 export const instant = false;
@@ -19,7 +20,7 @@ export default async function AdminSettingsPage() {
   if (!session) redirect("/admin/login");
   const admin = await prisma.adminUser.findUnique({ where: { id: session.id }, select: { role: true, isActive: true, fullName: true, email: true } });
   if (!admin || !admin.isActive) redirect("/admin/login");
-  if (admin.role !== "SUPER_ADMIN" && admin.role !== "ADMIN") redirect("/admin/dashboard");
+  if (!hasPermission(admin.role, "settings:manage")) redirect("/admin/dashboard");
 
   const mailConfigured = isTransactionalEmailConfigured();
   const integrationStatus = [

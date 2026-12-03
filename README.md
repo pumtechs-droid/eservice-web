@@ -66,6 +66,10 @@ The local files are loaded by Next.js and must remain untracked. Configure Produ
 
 The application considers an email accepted only after SMTP accepts the recipient. This does not confirm delivery to the recipient's mailbox. SMTP notifications go to `aylatechs.hub@gmail.com`; failed queue items remain available for retry by the scheduled cron job.
 
+### Private staff photo uploads
+
+Staff profile photos are uploaded directly to a **private Vercel Blob store**. Create a private Blob store connected to this Vercel project and add `BLOB_READ_WRITE_TOKEN` to the Production environment. Add the same variable to Development if local uploads are needed. Do not commit or share the token. The HR photo picker accepts JPG, PNG, and WebP files, center-crops and resizes them to 512 × 512 WebP, then stores them privately.
+
 Vercel Production deployments apply pending SQL migrations with `prisma migrate deploy` before building the app, using the Production `DATABASE_URL`. Preview and local builds do not run migrations. For manual migration work, run `npx prisma migrate deploy --config prisma7.config.ts` only after verifying the configured database target. Never paste API keys, shared secrets, or database URLs into chat or source control.
 
 ### Mandatory password change and initial administrator access

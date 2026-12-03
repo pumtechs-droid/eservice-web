@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 const allowedStatuses = [
   "NEW",
@@ -36,7 +37,11 @@ async function getAuthorizedAdmin() {
     },
   });
 
-  if (!admin || !admin.isActive) return null;
+  if (
+    !admin ||
+    !admin.isActive ||
+    !hasPermission(admin.role, "requests:manage")
+  ) return null;
 
   return admin;
 }
@@ -136,6 +141,68 @@ export async function POST(
         { success: false, message: "Invalid request data." },
         { status: 400 }
       );
+    }
+
+    if (body.action === "ASSIGN_EMPLOYEE") {
+      const employeeId = body.employeeId;
+      if (employeeId !== null && typeof employeeId !== "string") {
+        return NextResponse.json(
+          { success: false, message: "Invalid employee selection." },
+          { status: 400 }
+        );
+      }
+
+      const employee = employeeId
+        ? await prisma.employee.findFirst({
+            where: {
+              id: employeeId,
+              approvalStatus: "APPROVED",
+              employmentStatus: "ACTIVE",
+            },
+            select: { id: true, fullName: true, staffId: true },
+          })
+        : null;
+      if (employeeId && !employee) {
+        return NextResponse.json(
+          { success: false, message: "Selected employee is unavailable." },
+          { status: 400 }
+        );
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const existing = await tx.serviceRequest.findUnique({
+          where: { id },
+          select: { id: true, reference: true, assignedEmployeeId: true },
+        });
+        if (!existing) return false;
+        if (existing.assignedEmployeeId === (employee?.id ?? null)) return true;
+        await tx.serviceRequest.update({
+          where: { id },
+          data: { assignedEmployeeId: employee?.id ?? null },
+        });
+        await tx.requestActivity.create({
+          data: {
+            requestId: id,
+            adminId: admin.id,
+            type: "INTERNAL_NOTE",
+            note: employee
+              ? `Assigned to ${employee.fullName} (${employee.staffId}).`
+              : "Employee assignment removed.",
+          },
+        });
+        return true;
+      });
+
+      if (!result) {
+        return NextResponse.json(
+          { success: false, message: "Service request not found." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        message: employee ? `Assigned to ${employee.fullName}.` : "Employee assignment removed.",
+      });
     }
 
     // STATUS CHANGE

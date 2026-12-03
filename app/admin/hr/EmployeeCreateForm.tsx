@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import EmployeePhotoUpload from "./EmployeePhotoUpload";
 
 type Department = { id: string; name: string };
 type Manager = { id: string; fullName: string; staffId: string };
@@ -19,6 +20,7 @@ export default function EmployeeCreateForm({
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
   const [phone, setPhone] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
@@ -47,6 +49,7 @@ export default function EmployeeCreateForm({
         body: JSON.stringify({
           fullName,
           email,
+          photoUrl,
           phone,
           alternatePhone,
           jobTitle,
@@ -97,11 +100,13 @@ export default function EmployeeCreateForm({
           </div>
 
           <div className="personnel-field">
-            <label>Email Address</label>
-            <input type="email" maxLength={254}
+            <label>Email Address *</label>
+            <input type="email" required maxLength={254}
               value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com" />
           </div>
+
+          <EmployeePhotoUpload value={photoUrl} onChange={setPhotoUrl} />
 
           <div className="personnel-field">
             <label>Phone Number *</label>
@@ -189,7 +194,8 @@ export default function EmployeeCreateForm({
 
         <p>
           <strong>Staff ID:</strong> Generated automatically after registration
-          in the format ESH-2026-001.
+          in the format ESH-2026-001. New hires require manager approval before
+          the staff record is activated.
         </p>
 
         {error && <p role="alert">{error}</p>}

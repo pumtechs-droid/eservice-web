@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { getRoleLabel, hasPermission } from "@/lib/authorization";
 import StaffCreateForm from "../StaffCreateForm";
 
 async function NewStaffPageContent() {
@@ -31,14 +32,11 @@ async function NewStaffPageContent() {
     redirect("/admin/login");
   }
 
-  if (
-    currentAdmin.role !== "SUPER_ADMIN" &&
-    currentAdmin.role !== "ADMIN"
-  ) {
+  if (!hasPermission(currentAdmin.role, "staff-accounts:manage")) {
     redirect("/admin/dashboard");
   }
 
-  const formattedRole = currentAdmin.role.replaceAll("_", " ");
+  const formattedRole = getRoleLabel(currentAdmin.role);
 
   return (
     <main className="staff-management-layout">

@@ -3,13 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ success: false, message: "Authentication required." }, { status: 401 });
   const admin = await prisma.adminUser.findUnique({ where: { id: session.id }, select: { role: true, isActive: true } });
-  if (!admin || !admin.isActive || !["SUPER_ADMIN", "ADMIN"].includes(admin.role)) {
+  if (!admin || !admin.isActive || !hasPermission(admin.role, "cms:manage")) {
     return NextResponse.json({ success: false, message: "Not authorised." }, { status: 403 });
   }
 

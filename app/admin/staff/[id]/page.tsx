@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { getRoleLabel, hasPermission } from "@/lib/authorization";
 
 import StaffAccountManagement from "./StaffAccountManagement";
 
@@ -28,7 +29,7 @@ function formatDate(date: Date | null) {
 }
 
 function formatRole(role: string) {
-  return role.replaceAll("_", " ");
+  return getRoleLabel(role);
 }
 
 function getInitials(name: string) {
@@ -67,8 +68,7 @@ async function StaffProfileContent({
     redirect("/admin/login");
   }
 
-  // Staff members cannot access personnel management.
-  if (currentAdmin.role === "STAFF") {
+  if (!hasPermission(currentAdmin.role, "staff-accounts:manage")) {
     redirect("/admin/dashboard");
   }
 

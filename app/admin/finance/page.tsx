@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("en-KE", {
@@ -46,10 +47,7 @@ async function FinanceDashboardContent() {
     redirect("/admin/login");
   }
 
-  if (
-    currentAdmin.role !== "SUPER_ADMIN" &&
-    currentAdmin.role !== "ADMIN"
-  ) {
+  if (!hasPermission(currentAdmin.role, "finance:manage")) {
     redirect("/admin/dashboard");
   }
 

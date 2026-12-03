@@ -4,6 +4,8 @@ import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
+import { isValidEmployeePhotoReference } from "@/lib/employee-photo";
 
 const employmentTypes = [
   "FULL_TIME", "PART_TIME", "CONTRACT", "INTERN", "TEMPORARY",
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
       return reply(false, "Administrator account unavailable.", 403);
     }
 
-    if (admin.role !== "SUPER_ADMIN" && admin.role !== "ADMIN") {
+    if (!hasPermission(admin.role, "workforce:manage")) {
       return reply(false, "You are not authorised to register employees.", 403);
     }
 
@@ -67,6 +69,9 @@ export async function POST(request: NextRequest) {
     const email = typeof data.email === "string"
       ? data.email.trim().toLowerCase() : "";
 
+    const photoUrl = typeof data.photoUrl === "string"
+      ? data.photoUrl.trim() : "";
+
     const phone = typeof data.phone === "string" ? data.phone.trim() : "";
     const alternatePhone = typeof data.alternatePhone === "string"
       ? data.alternatePhone.trim() : "";
@@ -88,7 +93,19 @@ export async function POST(request: NextRequest) {
       ? data.joiningDate : "";
 
     if (fullName.length < 2 || fullName.length > 100) {
-      return reply(false, "Full name must contain 2–100 characters.", 400);
+      return reply(false, "Full name must contain 2-100 characters.", 400);
+    }
+
+    if (!email || email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return reply(false, "Enter a valid work email address.", 400);
+    }
+
+    if (
+      photoUrl.length > 2048 ||
+      !isValidEmployeePhotoReference(photoUrl)
+    ) {
+      return reply(false, "Upload a valid profile photo.", 400);
     }
 
     if (!phone || phone.length > 30) {
@@ -101,11 +118,6 @@ export async function POST(request: NextRequest) {
 
     if (jobTitle.length < 2 || jobTitle.length > 100) {
       return reply(false, "Job title must contain 2–100 characters.", 400);
-    }
-
-    if (email.length > 254 ||
-      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
-      return reply(false, "Enter a valid email address.", 400);
     }
 
     if (notes.length > 2000) {
@@ -154,7 +166,11 @@ export async function POST(request: NextRequest) {
 
     if (managerId) {
       const manager = await prisma.employee.findFirst({
-        where: { id: managerId, employmentStatus: "ACTIVE" },
+        where: {
+          id: managerId,
+          employmentStatus: "ACTIVE",
+          approvalStatus: "APPROVED",
+        },
         select: { id: true },
       });
 
@@ -189,7 +205,8 @@ export async function POST(request: NextRequest) {
             data: {
               staffId,
               fullName,
-              email: email || null,
+              email,
+              photoUrl: photoUrl || null,
               phone,
               alternatePhone: alternatePhone || null,
               jobTitle,
@@ -199,6 +216,7 @@ export async function POST(request: NextRequest) {
               notes: notes || null,
               departmentId,
               managerId: managerId || null,
+              approvalStatus: "PENDING",
             },
             select: {
               id: true,
@@ -209,6 +227,7 @@ export async function POST(request: NextRequest) {
               jobTitle: true,
               employmentStatus: true,
               joiningDate: true,
+              approvalStatus: true,
             },
           });
 
@@ -235,6 +254,7 @@ export async function POST(request: NextRequest) {
             jobTitle: employee.jobTitle,
             department: department.name,
             employmentStatus: employee.employmentStatus,
+            approvalStatus: employee.approvalStatus,
             employmentType,
             joiningDate: joiningDateText,
           },

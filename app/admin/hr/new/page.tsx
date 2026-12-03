@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 import EmployeeCreateForm from "../EmployeeCreateForm";
 import BrandLogo from "@/app/components/BrandLogo";
 export const instant = false;
@@ -18,7 +19,7 @@ export default async function NewEmployeePage() {
 
   if (!admin?.isActive) redirect("/admin/login");
 
-  if (admin.role !== "SUPER_ADMIN" && admin.role !== "ADMIN") {
+  if (!hasPermission(admin.role, "workforce:manage")) {
     redirect("/admin/dashboard");
   }
 
@@ -29,7 +30,10 @@ export default async function NewEmployeePage() {
       select: { id: true, name: true },
     }),
     prisma.employee.findMany({
-      where: { employmentStatus: "ACTIVE" },
+      where: {
+        employmentStatus: "ACTIVE",
+        approvalStatus: "APPROVED",
+      },
       orderBy: { fullName: "asc" },
       select: { id: true, fullName: true, staffId: true },
     }),
@@ -62,8 +66,8 @@ export default async function NewEmployeePage() {
               </span>
               <h2>New Employee Registration</h2>
               <p>
-                Create an employee record. This does not create an
-                administrator login account.
+                Register a new employee with a work email. The employee
+                record remains pending until approved by a manager.
               </p>
             </div>
           </div>

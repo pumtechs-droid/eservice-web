@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 type RouteContext = {
   params: Promise<{
@@ -65,10 +66,7 @@ export async function POST(
     }
 
     // 4. Restrict quotation editing.
-    if (
-      admin.role !== "SUPER_ADMIN" &&
-      admin.role !== "ADMIN"
-    ) {
+    if (!hasPermission(admin.role, "finance:manage")) {
       return errorResponse(
         "You are not authorized to edit quotations.",
         403

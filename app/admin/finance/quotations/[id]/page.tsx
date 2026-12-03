@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 import BrandLogo from "@/app/components/BrandLogo";
 
 type QuotationDetailsPageProps = {
@@ -114,10 +115,7 @@ async function QuotationDetailsContent({
     redirect("/admin/login");
   }
 
-  if (
-    admin.role !== "SUPER_ADMIN" &&
-    admin.role !== "ADMIN"
-  ) {
+  if (!hasPermission(admin.role, "finance:manage")) {
     redirect("/admin/dashboard");
   }
 

@@ -42,9 +42,12 @@ export default function AdminLoginPage() {
       setPassword("");
       const destination = result.mustChangePassword
         ? "/admin/change-password"
-        : result.admin?.role === "STAFF"
-          ? "/staff/dashboard"
-          : "/admin/dashboard";
+        : result.admin?.role === "ACCOUNTANT"
+          ? "/admin/finance"
+          : result.admin?.role === "STAFF" ||
+              result.admin?.role === "SUPERVISOR"
+            ? "/staff/dashboard"
+            : "/admin/dashboard";
 
       router.replace(destination);
       router.refresh();

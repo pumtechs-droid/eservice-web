@@ -12,6 +12,7 @@ import {
   sendQuotationEmail,
 } from "@/lib/email";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 type RouteContext = {
   params: Promise<{
@@ -81,10 +82,7 @@ export async function POST(
       );
     }
 
-    if (
-      admin.role !== "SUPER_ADMIN" &&
-      admin.role !== "ADMIN"
-    ) {
+    if (!hasPermission(admin.role, "finance:manage")) {
       return NextResponse.json(
         {
           error: "You are not authorized to send quotations.",

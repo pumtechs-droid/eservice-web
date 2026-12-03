@@ -24,7 +24,16 @@ enum RequestStatus {
 enum AdminRole {
   SUPER_ADMIN
   ADMIN
+  MANAGER
+  SUPERVISOR
+  ACCOUNTANT
   STAFF
+}
+
+enum EmployeeApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum RequestActivityType {
@@ -150,6 +159,11 @@ model AdminUser {
   paymentsRecorded          Payment[]
   employmentChangesRecorded EmployeeEmploymentHistory[] @relation("EmploymentChangesRecorded")
   employee                  Employee?
+  approvedEmployees         Employee[]                  @relation("EmployeeApprovals")
+  createdStaffTasks         StaffTask[]                 @relation("TasksCreatedByAdmin")
+  recordedAttendance        Attendance[]                @relation("AttendanceRecorder")
+  reviewedLeaveRequests     LeaveRequest[]              @relation("LeaveReviewedByAdmin")
+  createdPerformanceReviews PerformanceReview[]         @relation("PerformanceReviewAdminReviewer")
 
   @@index([role])
   @@index([isActive])
@@ -190,8 +204,10 @@ model ServiceRequest {
   description String
   status      RequestStatus @default(NEW)
 
-  customerId String
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customerId         String
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  assignedEmployeeId String?
+  assignedEmployee   Employee? @relation("EmployeeServiceRequests", fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
 
   activities     RequestActivity[]
   quotations     ServiceQuotation[]
@@ -202,6 +218,7 @@ model ServiceRequest {
   updatedAt DateTime @updatedAt
 
   @@index([customerId])
+  @@index([assignedEmployeeId])
   @@index([status])
   @@index([createdAt])
 }
@@ -373,18 +390,21 @@ model Department {
 // ==========================================
 
 model Employee {
-  id               String           @id @default(uuid())
-  staffId          String           @unique
+  id               String                 @id @default(uuid())
+  staffId          String                 @unique
   fullName         String
   email            String?
   phone            String
   alternatePhone   String?
   photoUrl         String?
   jobTitle         String
-  employmentType   EmploymentType   @default(FULL_TIME)
-  employmentStatus EmploymentStatus @default(ACTIVE)
+  employmentType   EmploymentType         @default(FULL_TIME)
+  employmentStatus EmploymentStatus       @default(ACTIVE)
   joiningDate      DateTime
   notes            String?
+  approvalStatus   EmployeeApprovalStatus @default(APPROVED)
+  approvedAt       DateTime?
+  approvedById     String?
 
   departmentId String
   department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
@@ -392,6 +412,7 @@ model Employee {
   // Optional link to an administrator login account
   adminUserId String?    @unique
   adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  approvedBy  AdminUser? @relation("EmployeeApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
 
   // Reporting manager
   managerId String?
@@ -403,6 +424,7 @@ model Employee {
   createdTasks       StaffTask[]                 @relation("CreatedTasks")
   attendance         Attendance[]
   customerRatings    CustomerRating[]
+  assignedRequests   ServiceRequest[]            @relation("EmployeeServiceRequests")
   leaveRequests      LeaveRequest[]              @relation("EmployeeLeaveRequests")
   reviewedLeaves     LeaveRequest[]              @relation("LeaveReviewedBy")
   performanceReviews PerformanceReview[]         @relation("EmployeeReviews")
@@ -414,6 +436,7 @@ model Employee {
   @@index([fullName])
   @@index([departmentId])
   @@index([employmentStatus])
+  @@index([approvalStatus, createdAt])
   @@index([managerId])
 }
 
@@ -458,14 +481,17 @@ model StaffTask {
   employeeId String
   employee   Employee @relation("AssignedTasks", fields: [employeeId], references: [id], onDelete: Cascade)
 
-  assignedById String
-  assignedBy   Employee @relation("CreatedTasks", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedById     String?
+  assignedBy       Employee?  @relation("CreatedTasks", fields: [assignedById], references: [id], onDelete: SetNull)
+  createdByAdminId String?
+  createdByAdmin   AdminUser? @relation("TasksCreatedByAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([employeeId, status])
   @@index([assignedById])
+  @@index([createdByAdminId])
   @@index([dueDate])
 }
 
@@ -481,14 +507,17 @@ model Attendance {
   checkOut DateTime?
   notes    String?
 
-  employeeId String
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId        String
+  employee          Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  recordedByAdminId String?
+  recordedByAdmin   AdminUser? @relation("AttendanceRecorder", fields: [recordedByAdminId], references: [id], onDelete: SetNull)
 
   recordedAt DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@unique([employeeId, date])
   @@index([date, status])
+  @@index([recordedByAdminId])
 }
 
 // ==========================================
@@ -507,8 +536,10 @@ model LeaveRequest {
   employeeId String
   employee   Employee @relation("EmployeeLeaveRequests", fields: [employeeId], references: [id], onDelete: Cascade)
 
-  reviewedById String?
-  reviewedBy   Employee? @relation("LeaveReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedById      String?
+  reviewedBy        Employee?  @relation("LeaveReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedByAdminId String?
+  reviewedByAdmin   AdminUser? @relation("LeaveReviewedByAdmin", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
 
   reviewedAt DateTime?
   createdAt  DateTime  @default(now())
@@ -516,6 +547,7 @@ model LeaveRequest {
 
   @@index([employeeId, status])
   @@index([startDate, endDate])
+  @@index([reviewedByAdminId])
 }
 
 // ==========================================
@@ -536,14 +568,17 @@ model PerformanceReview {
   employeeId String
   employee   Employee @relation("EmployeeReviews", fields: [employeeId], references: [id], onDelete: Cascade)
 
-  reviewerId String
-  reviewer   Employee @relation("ReviewsGiven", fields: [reviewerId], references: [id], onDelete: Restrict)
+  reviewerId      String?
+  reviewer        Employee?  @relation("ReviewsGiven", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewerAdminId String?
+  reviewerAdmin   AdminUser? @relation("PerformanceReviewAdminReviewer", fields: [reviewerAdminId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([employeeId, reviewDate])
   @@index([reviewerId])
+  @@index([reviewerAdminId])
 }
 
 // ==========================================

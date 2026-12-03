@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import styles from "../portal.module.css";
 import { prisma } from "@/lib/prisma";
 import { getCustomerSession } from "@/lib/customer-auth";
+import CustomerRatingForm from "./CustomerRatingForm";
 
 export const instant = false;
 
@@ -21,6 +22,7 @@ export default async function CustomerDashboardPage() {
         include: {
           quotations: { orderBy: { createdAt: "desc" } },
           payments: { orderBy: { createdAt: "desc" } },
+          customerRating: { select: { rating: true, feedback: true } },
         },
       },
     },
@@ -150,6 +152,11 @@ export default async function CustomerDashboardPage() {
 
                   <div className={styles.requestMeta}>
                     <span>Request updated {request.updatedAt.toLocaleDateString("en-KE")}</span>
+                    {request.customerRating ? (
+                      <span>Service rating: {request.customerRating.rating} / 5</span>
+                    ) : request.status === "COMPLETED" ? (
+                      <CustomerRatingForm requestId={request.id} />
+                    ) : null}
                     {request.payments.some((payment) => payment.status === "PENDING") && (
                       <Link href="/customer/payments" className={styles.headerLink}>
                         Review payment status →

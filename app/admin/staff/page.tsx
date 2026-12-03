@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { getRoleLabel, hasPermission } from "@/lib/authorization";
 
 type StaffPageProps = {
   searchParams: Promise<{
@@ -15,7 +16,7 @@ type StaffPageProps = {
   }>;
 };
 
-const validRoles = ["SUPER_ADMIN", "ADMIN", "STAFF"] as const;
+const validRoles = ["SUPER_ADMIN", "ADMIN", "MANAGER", "SUPERVISOR", "ACCOUNTANT", "STAFF"] as const;
 
 function formatDate(date: Date | null) {
   if (!date) return "Never";
@@ -30,7 +31,7 @@ function formatDate(date: Date | null) {
 }
 
 function formatRole(role: string) {
-  return role.replaceAll("_", " ");
+  return getRoleLabel(role);
 }
 
 function getInitials(name: string) {
@@ -66,7 +67,7 @@ async function StaffPageContent({
     redirect("/admin/login");
   }
 
-  if (currentAdmin.role === "STAFF") {
+  if (!hasPermission(currentAdmin.role, "staff-accounts:manage")) {
     redirect("/admin/dashboard");
   }
 
@@ -150,9 +151,7 @@ async function StaffPageContent({
     }),
   ]);
 
-  const canCreateAccounts =
-    currentAdmin.role === "SUPER_ADMIN" ||
-    currentAdmin.role === "ADMIN";
+  const canCreateAccounts = hasPermission(currentAdmin.role, "staff-accounts:manage");
 
   return (
     <main className="admin-dashboard">
@@ -182,7 +181,6 @@ async function StaffPageContent({
             href="/admin/dashboard"
             className="admin-sidebar-link"
           >
-            <span>â–¦</span>
             Dashboard
           </Link>
 
@@ -190,7 +188,6 @@ async function StaffPageContent({
             href="/admin/requests"
             className="admin-sidebar-link"
           >
-            <span>â–¤</span>
             Service Requests
           </Link>
 
@@ -198,7 +195,6 @@ async function StaffPageContent({
             href="/admin/customers"
             className="admin-sidebar-link"
           >
-            <span>â™™</span>
             Customers
           </Link>
 
@@ -217,7 +213,6 @@ async function StaffPageContent({
             href="/admin/staff"
             className="admin-sidebar-link active"
           >
-            <span>â™§</span>
             Staff & Administrators
           </Link>
 
@@ -225,7 +220,6 @@ async function StaffPageContent({
             href="/admin/analytics"
             className="admin-sidebar-link"
           >
-            <span>â–¥</span>
             Analytics & Reports
           </Link>
 
@@ -233,7 +227,6 @@ async function StaffPageContent({
             href="/admin/settings"
             className="admin-sidebar-link"
           >
-            <span>âš™</span>
             Settings
           </Link>
         </div>
@@ -255,7 +248,7 @@ async function StaffPageContent({
               type="submit"
               className="admin-logout-button"
             >
-              Sign Out â†’
+              Sign out
             </button>
           </form>
         </div>
@@ -296,7 +289,6 @@ async function StaffPageContent({
                 href="/admin/staff/new"
                 className="admin-personnel-add-button"
               >
-                <span>ï¼‹</span>
                 Add Personnel
               </Link>
             )}
@@ -306,7 +298,6 @@ async function StaffPageContent({
           <div className="admin-personnel-stats">
             <article className="admin-personnel-stat">
               <div className="admin-personnel-stat-icon navy">
-                <span>â™™</span>
               </div>
 
               <div>
@@ -318,7 +309,6 @@ async function StaffPageContent({
 
             <article className="admin-personnel-stat">
               <div className="admin-personnel-stat-icon green">
-                <span>âœ“</span>
               </div>
 
               <div>
@@ -330,7 +320,6 @@ async function StaffPageContent({
 
             <article className="admin-personnel-stat">
               <div className="admin-personnel-stat-icon amber">
-                <span>â…¡</span>
               </div>
 
               <div>
@@ -365,8 +354,6 @@ async function StaffPageContent({
               className="admin-personnel-filters"
             >
               <div className="admin-personnel-search">
-                <span>âŒ•</span>
-
                 <input
                   type="search"
                   name="q"
@@ -383,7 +370,10 @@ async function StaffPageContent({
               >
                 <option value="">All roles</option>
                 <option value="SUPER_ADMIN">Super Admin</option>
-                <option value="ADMIN">Administrator</option>
+                <option value="ADMIN">Legacy Manager</option>
+                <option value="MANAGER">Manager</option>
+                <option value="SUPERVISOR">Supervisor</option>
+                <option value="ACCOUNTANT">Accountant</option>
                 <option value="STAFF">Staff</option>
               </select>
 
@@ -409,8 +399,6 @@ async function StaffPageContent({
             {/* DIRECTORY RESULTS */}
             {administrators.length === 0 ? (
               <div className="admin-personnel-empty">
-                <span>â™™</span>
-
                 <h3>No personnel found</h3>
 
                 <p>
@@ -440,7 +428,7 @@ async function StaffPageContent({
                         <p>{admin.email}</p>
 
                         <span>
-                          View personnel profile â†’
+                          View personnel profile
                         </span>
                       </Link>
 
@@ -503,7 +491,7 @@ async function StaffPageContent({
             QUALITY. COMMITMENT. EXCELLENCE.
 
             <span>
-              E-SERVICE HUB & DIGITAL CYBER Â© 2026
+              E-SERVICE HUB & DIGITAL CYBER (c) 2026
             </span>
           </footer>
         </div>

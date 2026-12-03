@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 
 const requestStatuses = [
   "NEW",
@@ -42,12 +43,14 @@ async function RequestsPageContent({
     select: {
       id: true,
       isActive: true,
+      role: true,
     },
   });
 
   if (!admin || !admin.isActive) {
     redirect("/admin/login");
   }
+  if (!hasPermission(admin.role, "requests:manage")) redirect("/admin/dashboard");
 
   const params = await searchParams;
 

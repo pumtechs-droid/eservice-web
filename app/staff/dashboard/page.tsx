@@ -1,6 +1,6 @@
-﻿import Link from "next/link";
 import { redirect } from "next/navigation";
 import CommunicationCenter from "@/app/components/CommunicationCenter";
+import StaffWorkforcePanel from "../StaffWorkforcePanel";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 export const instant = false;
@@ -9,7 +9,9 @@ export default async function StaffDashboardPage() {
   const session = await getAdminSession();
 
   if (!session) redirect("/admin/login");
-  if (session.role !== "STAFF") redirect("/admin/dashboard");
+  if (session.role !== "STAFF" && session.role !== "SUPERVISOR") {
+    redirect("/admin/dashboard");
+  }
 
   const staff = await prisma.adminUser.findUnique({
     where: { id: session.id },
@@ -21,7 +23,11 @@ export default async function StaffDashboardPage() {
     },
   });
 
-  if (!staff || !staff.isActive || staff.role !== "STAFF") {
+  if (
+    !staff ||
+    !staff.isActive ||
+    (staff.role !== "STAFF" && staff.role !== "SUPERVISOR")
+  ) {
     redirect("/admin/login");
   }
 
@@ -43,23 +49,15 @@ export default async function StaffDashboardPage() {
           <p style={{ color: "#e5bd65", margin: "0 0 8px" }}>
             E-SERVICE HUB & DIGITAL CYBER
           </p>
-          <h1 style={{ margin: "0 0 10px" }}>Staff Workspace</h1>
+          <h1 style={{ margin: "0 0 10px" }}>
+            {staff.role === "SUPERVISOR" ? "Supervisor Workspace" : "Staff Workspace"}
+          </h1>
           <p style={{ margin: 0 }}>
             Welcome, {staff.fullName}. Your staff communication centre is below.
           </p>
         </header>
 
-        <section style={{
-          background: "#fff",
-          borderRadius: 14,
-          padding: 22,
-          marginBottom: 24,
-        }}>
-          <h2 style={{ marginTop: 0 }}>Account information</h2>
-          <p><strong>Name:</strong> {staff.fullName}</p>
-          <p><strong>Email:</strong> {staff.email}</p>
-          <p><strong>Role:</strong> {staff.role}</p>
-        </section>
+        <StaffWorkforcePanel adminUserId={session.id} />
 
         <CommunicationCenter audience="staff" />
 

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json(
@@ -52,10 +53,7 @@ export async function POST(request: Request) {
     }
 
     // 4. Restrict financial quotation creation.
-    if (
-      currentAdmin.role !== "SUPER_ADMIN" &&
-      currentAdmin.role !== "ADMIN"
-    ) {
+    if (!hasPermission(currentAdmin.role, "finance:manage")) {
       return errorResponse(
         "You are not authorized to create quotations.",
         403

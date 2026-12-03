@@ -7,6 +7,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { getRoleLabel, hasPermission } from "@/lib/authorization";
 
 import "./dashboard.css";
 
@@ -28,6 +29,10 @@ async function AdminDashboardContent() {
   });
 
   if (!admin || !admin.isActive) redirect("/admin/login");
+  if (admin.role === "ACCOUNTANT") redirect("/admin/finance");
+  if (admin.role === "STAFF" || admin.role === "SUPERVISOR") {
+    redirect("/staff/dashboard");
+  }
 
   const [
     totalRequests,
@@ -170,23 +175,27 @@ async function AdminDashboardContent() {
             <span>▦</span> Dashboard
           </Link>
 
-          <Link href="/admin/requests" className="esh-nav-link">
+          {hasPermission(admin.role, "requests:manage") && <Link href="/admin/requests" className="esh-nav-link">
             <span>▤</span> Service Requests
-          </Link>
+          </Link>}
 
-          <Link href="/admin/customers" className="esh-nav-link">
+          {hasPermission(admin.role, "customers:manage") && <Link href="/admin/customers" className="esh-nav-link">
             <span>♙</span> Customers
-          </Link>
+          </Link>}
 
           <div className="esh-nav-label">MANAGEMENT</div>
 
-          <Link href="/admin/staff" className="esh-nav-link">
-            <span>♧</span> Staff & Administrators
-          </Link>
+          {hasPermission(admin.role, "workforce:read") && <Link href="/admin/hr" className="esh-nav-link">
+            Human resources
+          </Link>}
 
-          <Link href="/admin/finance" className="esh-nav-link">
-            <span>▣</span> Finance & Payments
-          </Link>
+          {hasPermission(admin.role, "staff-accounts:manage") && <Link href="/admin/staff" className="esh-nav-link">
+            Staff accounts
+          </Link>}
+
+          {hasPermission(admin.role, "finance:manage") && <Link href="/admin/finance" className="esh-nav-link">
+            Finance and payments
+          </Link>}
         </nav>
 
         <div className="esh-sidebar-bottom">
@@ -205,7 +214,7 @@ async function AdminDashboardContent() {
 
             <div className="esh-user-details">
               <strong>{admin.fullName}</strong>
-              <small>{admin.role.replaceAll("_", " ")}</small>
+              <small>{getRoleLabel(admin.role)}</small>
             </div>
           </div>
 
@@ -233,7 +242,7 @@ async function AdminDashboardContent() {
             <div className="esh-admin-chip">
               <span className="esh-admin-chip-icon">♛</span>
               <div>
-                <strong>SUPER ADMINISTRATION</strong>
+                <strong>{getRoleLabel(admin.role).toUpperCase()}</strong>
                 <small>{admin.email}</small>
               </div>
             </div>

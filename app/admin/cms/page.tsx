@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import CmsWorkspace from "./cms-workspace";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/authorization";
 
 export const instant = false;
 
@@ -23,7 +24,7 @@ export default async function AdminCmsPage() {
   });
 
   if (!admin || !admin.isActive) redirect("/admin/login");
-  if (admin.role !== "SUPER_ADMIN" && admin.role !== "ADMIN") {
+  if (!hasPermission(admin.role, "cms:manage")) {
     redirect("/admin/dashboard");
   }
 

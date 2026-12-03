@@ -6,8 +6,15 @@ import { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { notifySuperAdmin } from "@/lib/system-notifications";
+import { hasPermission } from "@/lib/authorization";
 
-const allowedRoles = ["ADMIN", "STAFF"] as const;
+const allowedRoles = [
+  "MANAGER",
+  "SUPERVISOR",
+  "ACCOUNTANT",
+  "STAFF",
+  "ADMIN",
+] as const;
 
 type NewStaffRole = (typeof allowedRoles)[number];
 
@@ -76,10 +83,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      currentAdmin.role !== "SUPER_ADMIN" &&
-      currentAdmin.role !== "ADMIN"
-    ) {
+    if (!hasPermission(currentAdmin.role, "staff-accounts:manage")) {
       return jsonResponse(
         false,
         "You are not authorised to create personnel accounts.",
@@ -178,20 +182,8 @@ export async function POST(request: NextRequest) {
     const selectedRole = role as NewStaffRole;
 
     // 9. Enforce role hierarchy.
-    // ADMIN users may only create STAFF accounts.
-    if (
-      currentAdmin.role === "ADMIN" &&
-      selectedRole !== "STAFF"
-    ) {
-      return jsonResponse(
-        false,
-        "Administrators may only create STAFF accounts.",
-        403
-      );
-    }
-
-    // SUPER_ADMIN may create ADMIN and STAFF accounts.
-    // No account can be created with SUPER_ADMIN privileges here.
+    // Super Admins can assign operational roles but cannot delegate
+    // the Super Admin role through this account-creation flow.
 
     // 10. Check for an existing email address.
     const existingAdmin = await prisma.adminUser.findUnique({
@@ -215,22 +207,43 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, 12);
 
     // 12. Create the personnel account.
-    const newAdmin = await prisma.adminUser.create({
-      data: {
-        fullName,
-        email,
-        passwordHash,
-        role: selectedRole,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-      },
+    const newAdmin = await prisma.$transaction(async (tx) => {
+      const employeeMatches = await tx.employee.findMany({
+        where: {
+          email: { equals: email, mode: "insensitive" },
+          adminUserId: null,
+          approvalStatus: "APPROVED",
+        },
+        take: 2,
+        select: { id: true },
+      });
+
+      const account = await tx.adminUser.create({
+        data: {
+          fullName,
+          email,
+          passwordHash,
+          role: selectedRole,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+        },
+      });
+
+      if (employeeMatches.length === 1) {
+        await tx.employee.update({
+          where: { id: employeeMatches[0].id },
+          data: { adminUserId: account.id },
+        });
+      }
+
+      return { ...account, linkedEmployee: employeeMatches.length === 1 };
     });
 
     await notifySuperAdmin({

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/authorization";
 import CustomerAccountManagement from "./CustomerAccountManagement";
 
 type CustomerProfilePageProps = {
@@ -61,10 +62,7 @@ async function CustomerProfileContent({
     redirect("/admin/login");
   }
 
-  if (
-    currentAdmin.role !== "SUPER_ADMIN" &&
-    currentAdmin.role !== "ADMIN"
-  ) {
+  if (!hasPermission(currentAdmin.role, "customers:manage")) {
     redirect("/admin/dashboard");
   }
 
