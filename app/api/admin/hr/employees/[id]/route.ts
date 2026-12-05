@@ -152,14 +152,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (["fullName", "phone", "jobTitle"].includes(field) && value.length < 2) {
       return respond(`${field} must contain at least 2 characters.`, 400);
     }
-    if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      return respond("Enter a valid work email address.", 400);
+    if (field === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      return respond("Enter a valid work email address or leave it blank.", 400);
     }
     if (field === "photoUrl" && !isValidEmployeePhotoReference(value)) {
       return respond("Upload a valid profile photo.", 400);
     }
     if (field === "fullName") update.fullName = value.replace(/\s+/g, " ");
-    if (field === "email") update.email = value.toLowerCase();
+    if (field === "email") update.email = value ? value.toLowerCase() : null;
     if (field === "phone") update.phone = value;
     if (field === "alternatePhone") update.alternatePhone = value || null;
     if (field === "photoUrl") update.photoUrl = value || null;

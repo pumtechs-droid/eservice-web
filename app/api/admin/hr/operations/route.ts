@@ -3,6 +3,7 @@ import { Prisma } from "@/app/generated/prisma/client";
 import { getAdminSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
+import { notifySuperAdmin } from "@/lib/system-notifications";
 
 const taskPriorities = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
 const attendanceStatuses = ["PRESENT", "ABSENT", "LATE", "HALF_DAY", "EXCUSED"] as const;
@@ -54,7 +55,13 @@ export async function POST(request: NextRequest) {
   const employee = action !== "LEAVE" && employeeId
     ? await prisma.employee.findFirst({
         where: { id: employeeId, approvalStatus: "APPROVED" },
-        select: { id: true, managerId: true },
+        select: {
+          id: true,
+          managerId: true,
+          staffId: true,
+          fullName: true,
+          department: { select: { name: true } },
+        },
       })
     : null;
 
@@ -81,6 +88,26 @@ export async function POST(request: NextRequest) {
       if (data.reviewNotes !== undefined && typeof data.reviewNotes !== "string") {
         return respond("Invalid leave review notes.", 400);
       }
+      const leaveRequest = await prisma.leaveRequest.findUnique({
+        where: { id: leaveRequestId },
+        select: {
+          leaveType: true,
+          startDate: true,
+          endDate: true,
+          employee: {
+            select: {
+              id: true,
+              staffId: true,
+              fullName: true,
+              department: { select: { name: true } },
+            },
+          },
+        },
+      });
+      if (!leaveRequest) {
+        return respond("Leave request is unavailable or already reviewed.", 409);
+      }
+
       const result = await prisma.leaveRequest.updateMany({
         where: { id: leaveRequestId, status: "PENDING" },
         data: {
@@ -91,6 +118,19 @@ export async function POST(request: NextRequest) {
         },
       });
       if (result.count !== 1) return respond("Leave request is unavailable or already reviewed.", 409);
+      await notifySuperAdmin({
+        eventType: "LEAVE_REQUEST_REVIEWED",
+        subject: `Leave request ${decision.toLowerCase()}`,
+        details: {
+          employeeId: leaveRequest.employee.id,
+          staffId: leaveRequest.employee.staffId,
+          employeeName: leaveRequest.employee.fullName,
+          Department: leaveRequest.employee.department.name,
+          "Leave type": leaveRequest.leaveType,
+          Period: `${leaveRequest.startDate.toISOString().slice(0, 10)} to ${leaveRequest.endDate.toISOString().slice(0, 10)}`,
+          Status: decision,
+        },
+      });
       return respond(`Leave request ${decision.toLowerCase()}.`, 200, true);
     }
 
@@ -122,6 +162,21 @@ export async function POST(request: NextRequest) {
         },
         select: { id: true, title: true, status: true },
       });
+      await notifySuperAdmin({
+        eventType: "STAFF_TASK_ASSIGNED",
+        subject: "A new staff task was assigned",
+        details: {
+          employeeId: employee.id,
+          staffId: employee.staffId,
+          employeeName: employee.fullName,
+          Department: employee.department.name,
+          Task: task.title,
+          Priority: priority,
+          ...(dueDate
+            ? { "Due date": dueDate.toISOString().slice(0, 10) }
+            : {}),
+        },
+      });
       return NextResponse.json({ success: true, message: "Task assigned.", task }, { status: 201 });
     }
 
@@ -148,6 +203,18 @@ export async function POST(request: NextRequest) {
           recordedByAdminId: admin.id,
         },
       });
+      await notifySuperAdmin({
+        eventType: "ATTENDANCE_RECORDED",
+        subject: "Staff attendance was recorded",
+        details: {
+          employeeId: employee.id,
+          staffId: employee.staffId,
+          employeeName: employee.fullName,
+          Department: employee.department.name,
+          Date: data.date,
+          Status: data.status,
+        },
+      });
       return respond("Attendance saved.", 200, true);
     }
 
@@ -169,7 +236,7 @@ export async function POST(request: NextRequest) {
           return respond(`Review ${key} must not exceed 2,000 characters.`, 400);
         }
       }
-      await prisma.performanceReview.create({
+      const review = await prisma.performanceReview.create({
         data: {
           employeeId: employee.id,
           reviewerAdminId: admin.id,
@@ -181,6 +248,18 @@ export async function POST(request: NextRequest) {
           improvements: typeof data.improvements === "string" ? data.improvements.trim() || null : null,
           comments: typeof data.comments === "string" ? data.comments.trim() || null : null,
           goals: typeof data.goals === "string" ? data.goals.trim() || null : null,
+        },
+        select: { periodStart: true, periodEnd: true },
+      });
+      await notifySuperAdmin({
+        eventType: "PERFORMANCE_REVIEW_CREATED",
+        subject: "A staff performance review is available",
+        details: {
+          employeeId: employee.id,
+          staffId: employee.staffId,
+          employeeName: employee.fullName,
+          Department: employee.department.name,
+          Period: `${review.periodStart.toISOString().slice(0, 10)} to ${review.periodEnd.toISOString().slice(0, 10)}`,
         },
       });
       return respond("Performance review saved.", 201, true);

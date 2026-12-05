@@ -7,7 +7,6 @@ import BrandLogo from "@/app/components/BrandLogo";
 import {
   getTransactionalEmailProviderLabel,
   isTransactionalEmailConfigured,
-  SUPER_ADMIN_EMAIL,
 } from "@/lib/email";
 import { MPESA_TILL_NUMBER } from "@/lib/payment-config";
 import { hasPermission } from "@/lib/authorization";
@@ -22,15 +21,34 @@ export default async function AdminSettingsPage() {
   if (!admin || !admin.isActive) redirect("/admin/login");
   if (!hasPermission(admin.role, "settings:manage")) redirect("/admin/dashboard");
 
+  const primarySuperAdmin = await prisma.adminUser.findFirst({
+    where: { role: "SUPER_ADMIN", isActive: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { email: true },
+  });
   const mailConfigured = isTransactionalEmailConfigured();
   const integrationStatus = [
     ["Database", Boolean(process.env.DATABASE_URL), "PostgreSQL"],
     ["Transactional email", mailConfigured, getTransactionalEmailProviderLabel()],
-    ["Super-admin alerts", mailConfigured, SUPER_ADMIN_EMAIL],
+    [
+      "Super-admin alerts",
+      mailConfigured && Boolean(primarySuperAdmin),
+      primarySuperAdmin?.email ?? "No active Super Admin account",
+    ],
     ["Notification retries", Boolean(process.env.CRON_SECRET), "Daily Vercel Cron"],
     ["Password reset URL", Boolean(process.env.APP_URL?.trim()), "APP_URL public origin"],
     ["M-Pesa Till", true, `Till ${MPESA_TILL_NUMBER}`],
-    ["M-Pesa", Boolean(process.env.MPESA_CONSUMER_KEY && process.env.MPESA_CONSUMER_SECRET && process.env.MPESA_SHORTCODE), "Daraja"],
+    [
+      "M-Pesa",
+      Boolean(
+        process.env.MPESA_CONSUMER_KEY?.trim() &&
+          process.env.MPESA_CONSUMER_SECRET?.trim() &&
+          process.env.MPESA_SHORTCODE?.trim() &&
+          process.env.MPESA_PASSKEY?.trim() &&
+          process.env.MPESA_CALLBACK_URL?.trim()
+      ),
+      "Daraja credentials and callback URL",
+    ],
   ];
 
   return (

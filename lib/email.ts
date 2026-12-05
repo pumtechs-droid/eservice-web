@@ -3,8 +3,6 @@
 import { randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 
-export const SUPER_ADMIN_EMAIL = "aylatechs.hub@gmail.com";
-
 type QuotationEmailInput = {
   to: string;
   customerName: string;
@@ -16,6 +14,7 @@ type QuotationEmailInput = {
 
 export type AdminNotificationEmailInput = {
   id: string;
+  to: string;
   eventType: string;
   subject: string;
   details: Record<string, string>;
@@ -28,6 +27,7 @@ type TransactionalEmailInput = {
   to: string;
   subject: string;
   html: string;
+  text?: string;
 };
 
 type TransactionalEmailDelivery = {
@@ -120,6 +120,27 @@ function escapeHtml(value: string) {
   });
 }
 
+function htmlToText(html: string) {
+  const entities: Record<string, string> = {
+    "&nbsp;": " ",
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#39;": "'",
+  };
+
+  return html
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|h[1-6]|li)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&(nbsp|amp|lt|gt|quot);|&#39;/g, (entity) => entities[entity] ?? entity)
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function getEmailBrandHtml() {
   const appUrlValue = process.env.APP_URL?.trim();
   if (!appUrlValue) {
@@ -198,6 +219,7 @@ async function sendWithSmtp(input: TransactionalEmailInput) {
     to: input.to,
     subject: input.subject,
     html: input.html,
+    text: input.text?.trim() || htmlToText(input.html),
     messageId: `<${input.idempotencyKey}@eservice-hub.local>`,
   });
 
@@ -242,7 +264,7 @@ export async function sendAdminNotificationEmail(
 
   return sendTransactionalEmail({
     idempotencyKey: `system-notification-${input.id}`,
-    to: SUPER_ADMIN_EMAIL,
+    to: input.to,
     subject: `[E-SERVICE HUB] ${input.subject}`,
     html: `
         <div style="font-family:Arial,sans-serif;color:#192b46;max-width:620px;margin:auto">
@@ -258,12 +280,12 @@ export async function sendAdminNotificationEmail(
   });
 }
 
-export async function sendAdminPasswordResetEmail(resetUrl: string) {
+export async function sendAdminPasswordResetEmail(to: string, resetUrl: string) {
   const safeResetUrl = escapeHtml(resetUrl);
 
   await sendTransactionalEmail({
     idempotencyKey: `admin-password-reset-${randomUUID()}`,
-    to: SUPER_ADMIN_EMAIL,
+    to,
     subject: "Reset your E-SERVICE HUB administrator password",
     html: `
         <div style="font-family:Arial,sans-serif;color:#192b46;max-width:620px;margin:auto">

@@ -1,6 +1,7 @@
 
 import BrandLogo from "@/app/components/BrandLogo";
-import Link from "next/link";
+import AIChatLauncher from "@/app/components/AIChatLauncher";
+import NewsletterSignup from "@/app/components/NewsletterSignup";
 import {
   createWhatsAppUrl,
   OFFICIAL_CONTACTS,
@@ -195,12 +196,12 @@ export default function Home() {
           <a href="#contact">Contact</a>
 
           {/* NEW CUSTOMER TRACKING LINK */}
-          <Link href="/track-request">
+          <a href="/track-request">
             Track My Request
-          </Link>
-          <Link href="/customer/login">
+          </a>
+          <a href="/customer/login">
             Customer Portal
-          </Link>
+          </a>
         </nav>
 
         <a
@@ -265,6 +266,7 @@ export default function Home() {
             <BrandLogo
               alt="E-SERVICE HUB and DIGITAL CYBER QCE logo"
               className="hero-logo"
+              preload
             />
           </div>
 
@@ -356,12 +358,12 @@ export default function Home() {
               </ul>
 
               <div className="department-actions">
-                <Link
+                <a
                   href={`/services/${department.slug}`}
                   className="department-details-link"
                 >
                   View Department Details <span>→</span>
-                </Link>
+                </a>
 
                 <a
                   href={getDepartmentWhatsAppLink(department.title)}
@@ -514,6 +516,8 @@ export default function Home() {
         </div>
       </section>
 
+      <NewsletterSignup />
+
       {/* FOOTER */}
       <footer className="site-footer">
         <a href="#home" className="brand footer-brand">
@@ -535,13 +539,13 @@ export default function Home() {
         </p>
 
         <div className="footer-navigation">
-          <Link href="/request-service">
+          <a href="/request-service">
             Submit a Request
-          </Link>
+          </a>
 
-          <Link href="/track-request">
+          <a href="/track-request">
             Track My Request
-          </Link>
+          </a>
         </div>
 
         <a href="#home" className="back-top">
@@ -549,6 +553,7 @@ export default function Home() {
         </a>
       </footer>
 
+      <AIChatLauncher />
     </main>
   );
 }

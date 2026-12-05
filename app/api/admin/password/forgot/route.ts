@@ -8,7 +8,6 @@ import {
   getSmtpResponseCode,
   isTransactionalEmailConfigured,
   sendAdminPasswordResetEmail,
-  SUPER_ADMIN_EMAIL,
 } from "@/lib/email";
 
 const RESET_TOKEN_LIFETIME_MS = 20 * 60 * 1000;
@@ -62,8 +61,9 @@ export async function POST(request: NextRequest) {
       throw new Error("APP_URL must be a public origin without credentials, path, query, or fragment; production must use HTTPS.");
     }
 
-    const admin = await prisma.adminUser.findUnique({
-      where: { email: SUPER_ADMIN_EMAIL },
+    const admin = await prisma.adminUser.findFirst({
+      where: { role: "SUPER_ADMIN", isActive: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
         id: true,
         email: true,
@@ -73,11 +73,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (
-      !admin ||
-      admin.role !== "SUPER_ADMIN" ||
-      !admin.isActive
-    ) {
+    if (!admin) {
       return response(
         true,
         "If the super administrator account is available, a reset link will be sent shortly.",
@@ -134,7 +130,7 @@ export async function POST(request: NextRequest) {
     resetUrl.hash = token;
 
     try {
-      await sendAdminPasswordResetEmail(resetUrl.toString());
+      await sendAdminPasswordResetEmail(admin.email, resetUrl.toString());
       await notifySuperAdmin({
         eventType: "ADMIN_PASSWORD_RESET_REQUESTED",
         subject: "Administrator password recovery requested",

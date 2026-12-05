@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { dispatchEventRecipients, retryPendingRecipientEmails } from "@/lib/notification-dispatcher";
 
 import { prisma } from "@/lib/prisma";
@@ -8,7 +9,6 @@ import {
   getSmtpResponseCode,
   isSmtpFailureDefinitelyRejected,
   sendAdminNotificationEmail,
-  SUPER_ADMIN_EMAIL,
 } from "@/lib/email";
 
 type NotificationDetails = Record<
@@ -39,6 +39,11 @@ type AdminSystemEventType =
   | "PERSONNEL_ACCOUNT_CREATED"
   | "PERSONNEL_ACCOUNT_UPDATED"
   | "EMPLOYEE_REGISTERED"
+  | "STAFF_TASK_ASSIGNED"
+  | "STAFF_TASK_COMPLETED"
+  | "ATTENDANCE_RECORDED"
+  | "PERFORMANCE_REVIEW_CREATED"
+  | "LEAVE_REQUEST_REVIEWED"
   | "QUOTATION_CREATED"
   | "QUOTATION_UPDATED"
   | "QUOTATION_SENT"
@@ -55,6 +60,14 @@ export type AdminSystemEvent = {
 
 const STALE_LOCK_AGE_MS = 10 * 60 * 1000;
 const MAX_RETRY_DELAY_MINUTES = 6 * 60;
+const hrNotificationEvents = new Set([
+  "EMPLOYEE_REGISTERED",
+  "STAFF_TASK_ASSIGNED",
+  "STAFF_TASK_COMPLETED",
+  "ATTENDANCE_RECORDED",
+  "PERFORMANCE_REVIEW_CREATED",
+  "LEAVE_REQUEST_REVIEWED",
+]);
 
 function getErrorCode(error: unknown) {
   if (
@@ -110,7 +123,7 @@ function getAdminNotificationDestination(eventType: AdminSystemEventType) {
   if (eventType.startsWith("MANUAL_PAYMENT") || eventType.startsWith("MPESA_")) {
     return { category: "FINANCE", href: "/admin/finance" };
   }
-  if (eventType.startsWith("EMPLOYEE_")) {
+  if (hrNotificationEvents.has(eventType)) {
     return { category: "HR", href: "/admin/hr" };
   }
   if (eventType.startsWith("PERSONNEL_ACCOUNT_")) {
@@ -153,9 +166,30 @@ async function dispatchNotification(id: string) {
     return false;
   }
 
+  const superAdmin = await prisma.adminUser.findFirst({
+    where: { role: "SUPER_ADMIN", isActive: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { email: true },
+  });
+
+  if (!superAdmin) {
+    await prisma.systemNotification.update({
+      where: { id },
+      data: {
+        status: "PENDING",
+        availableAt: new Date(Date.now() + MAX_RETRY_DELAY_MINUTES * 60_000),
+        lockedAt: null,
+        lastError: "No active Super Admin account is configured.",
+      },
+    });
+    console.error("SUPER_ADMIN_NOTIFICATION_RECIPIENT_MISSING:", id);
+    return false;
+  }
+
   try {
     await sendAdminNotificationEmail({
       id: notification.id,
+      to: superAdmin.email,
       eventType: notification.eventType,
       subject: notification.subject,
       details: getEmailDetails(notification.details),
@@ -244,35 +278,45 @@ export async function notifySuperAdmin(event: AdminSystemEvent) {
           });
       const destination = getAdminNotificationDestination(event.eventType);
       const eventLabel = event.eventType.toLowerCase().replaceAll("_", " ");
-
-      await transaction.communicationMessage.upsert({
-        where: { sourceSystemNotificationId: notification.id },
-        create: {
-          recipientType: "ADMIN",
-          recipientEmail: SUPER_ADMIN_EMAIL.toLowerCase(),
-          subject: event.subject.slice(0, 200),
-          body:
-            notification.occurrences > 1
-              ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
-              : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
-          category: destination.category,
-          channel: "IN_APP",
-          status: "DELIVERED",
-          sourceSystemNotificationId: notification.id,
-          metadata: { href: destination.href },
-        },
-        update: {
-          subject: event.subject.slice(0, 200),
-          body:
-            notification.occurrences > 1
-              ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
-              : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
-          category: destination.category,
-          readAt: null,
-          createdAt: new Date(),
-          metadata: { href: destination.href },
-        },
+      const superAdmin = await transaction.adminUser.findFirst({
+        where: { role: "SUPER_ADMIN", isActive: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true, email: true },
       });
+
+      if (superAdmin) {
+        await transaction.communicationMessage.upsert({
+          where: { sourceSystemNotificationId: notification.id },
+          create: {
+            recipientType: "ADMIN",
+            recipientId: superAdmin.id,
+            recipientEmail: superAdmin.email.toLowerCase(),
+            subject: event.subject.slice(0, 200),
+            body:
+              notification.occurrences > 1
+                ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
+                : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
+            category: destination.category,
+            channel: "IN_APP",
+            status: "DELIVERED",
+            sourceSystemNotificationId: notification.id,
+            metadata: { href: destination.href },
+          },
+          update: {
+            recipientId: superAdmin.id,
+            recipientEmail: superAdmin.email.toLowerCase(),
+            subject: event.subject.slice(0, 200),
+            body:
+              notification.occurrences > 1
+                ? `This notification represents ${notification.occurrences} similar ${eventLabel} events. Review them in the admin portal.`
+                : `A ${eventLabel} event was recorded. Review it in the admin portal.`,
+            category: destination.category,
+            readAt: null,
+            createdAt: new Date(),
+            metadata: { href: destination.href },
+          },
+        });
+      }
 
       return notification.id;
     });
@@ -284,19 +328,21 @@ export async function notifySuperAdmin(event: AdminSystemEvent) {
     return;
   }
 
-  try {
-    await dispatchNotification(notificationId);
-    await dispatchEventRecipients(notificationId, {
-      eventType: event.eventType,
-      subject: event.subject,
-      details,
-    });
-  } catch (error) {
-    console.error("SUPER_ADMIN_NOTIFICATION_DISPATCH_ERROR:", {
-      notificationId,
-      errorCode: getErrorCode(error),
-    });
-  }
+  after(async () => {
+    try {
+      await dispatchNotification(notificationId);
+      await dispatchEventRecipients(notificationId, {
+        eventType: event.eventType,
+        subject: event.subject,
+        details,
+      });
+    } catch (error) {
+      console.error("SUPER_ADMIN_NOTIFICATION_DISPATCH_ERROR:", {
+        notificationId,
+        errorCode: getErrorCode(error),
+      });
+    }
+  });
 }
 
 export async function retryPendingAdminNotifications() {

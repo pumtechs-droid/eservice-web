@@ -87,6 +87,25 @@ enum EmploymentType {
   TEMPORARY
 }
 
+enum EmploymentDocumentType {
+  JOB_DESCRIPTION
+  EMPLOYMENT_AGREEMENT
+}
+
+enum EmploymentDocumentDeliveryStatus {
+  DRAFT
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+enum NewsletterSubscriptionStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
 enum EmploymentChangeType {
   HIRED
   PROMOTION
@@ -164,6 +183,8 @@ model AdminUser {
   recordedAttendance        Attendance[]                @relation("AttendanceRecorder")
   reviewedLeaveRequests     LeaveRequest[]              @relation("LeaveReviewedByAdmin")
   createdPerformanceReviews PerformanceReview[]         @relation("PerformanceReviewAdminReviewer")
+  updatedDocumentTemplates  EmployeeDocumentTemplate[]  @relation("EmploymentTemplatesUpdated")
+  createdEmployeeDocuments  EmployeeDocument[]          @relation("EmployeeDocumentsCreated")
 
   @@index([role])
   @@index([isActive])
@@ -429,6 +450,7 @@ model Employee {
   reviewedLeaves     LeaveRequest[]              @relation("LeaveReviewedBy")
   performanceReviews PerformanceReview[]         @relation("EmployeeReviews")
   reviewsGiven       PerformanceReview[]         @relation("ReviewsGiven")
+  documents          EmployeeDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -438,6 +460,48 @@ model Employee {
   @@index([employmentStatus])
   @@index([approvalStatus, createdAt])
   @@index([managerId])
+}
+
+model EmployeeDocumentTemplate {
+  id               String                 @id @default(uuid())
+  documentType     EmploymentDocumentType @unique
+  title            String
+  content          String                 @db.Text
+  updatedByAdminId String?
+  updatedByAdmin   AdminUser?             @relation("EmploymentTemplatesUpdated", fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  documents EmployeeDocument[]
+
+  @@index([updatedByAdminId])
+}
+
+model EmployeeDocument {
+  id                String                           @id @default(uuid())
+  documentType      EmploymentDocumentType
+  title             String
+  content           String                           @db.Text
+  deliveryStatus    EmploymentDocumentDeliveryStatus @default(DRAFT)
+  recipientEmail    String?
+  provider          String?
+  providerMessageId String?
+  sentAt            DateTime?
+  lastDeliveryError String?
+  attempts          Int                              @default(0)
+  employeeId        String
+  employee          Employee                         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  templateId        String?
+  template          EmployeeDocumentTemplate?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdByAdminId  String?
+  createdByAdmin    AdminUser?                       @relation("EmployeeDocumentsCreated", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  createdAt         DateTime                         @default(now())
+  updatedAt         DateTime                         @updatedAt
+
+  @@index([employeeId, documentType, createdAt])
+  @@index([deliveryStatus, createdAt])
+  @@index([templateId])
+  @@index([createdByAdminId])
 }
 
 // ==========================================
@@ -654,4 +718,28 @@ model NotificationDelivery {
   @@index([recipientType, recipientId, createdAt])
   @@index([recipientEmail, createdAt])
   @@index([systemNotificationId])
+}
+
+model NewsletterSubscription {
+  id                    String                       @id @default(uuid())
+  email                 String                       @unique
+  status                NewsletterSubscriptionStatus @default(PENDING)
+  confirmationTokenHash String?                      @unique
+  confirmationExpiresAt DateTime?
+  unsubscribeTokenHash  String?                      @unique
+  confirmedAt           DateTime?
+  unsubscribedAt        DateTime?
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model PublicEndpointRateLimit {
+  id              String   @id
+  count           Int      @default(0)
+  windowStartedAt DateTime
+  updatedAt       DateTime @updatedAt
+
+  @@index([updatedAt])
 }

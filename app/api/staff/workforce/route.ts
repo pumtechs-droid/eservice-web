@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { notifySuperAdmin } from "@/lib/system-notifications";
 
 function response(data: object, status = 200) {
   return NextResponse.json(data, {
@@ -16,7 +17,13 @@ async function getEmployee() {
   }
   const employee = await prisma.employee.findUnique({
     where: { adminUserId: session.id },
-    select: { id: true, approvalStatus: true },
+    select: {
+      id: true,
+      approvalStatus: true,
+      staffId: true,
+      fullName: true,
+      department: { select: { name: true } },
+    },
   });
   return { session, employee };
 }
@@ -88,6 +95,18 @@ export async function PATCH(request: NextRequest) {
     return response({ success: false, message: "Invalid task update." }, 400);
   }
 
+  const task = await prisma.staffTask.findFirst({
+    where: {
+      id: data.taskId,
+      employeeId: employee.id,
+      status: { in: ["PENDING", "IN_PROGRESS"] },
+    },
+    select: { id: true, title: true, createdByAdminId: true },
+  });
+  if (!task) {
+    return response({ success: false, message: "Task not found or no longer active." }, 404);
+  }
+
   const updated = await prisma.staffTask.updateMany({
     where: { id: data.taskId, employeeId: employee.id, status: { in: ["PENDING", "IN_PROGRESS"] } },
     data: {
@@ -98,5 +117,22 @@ export async function PATCH(request: NextRequest) {
   if (updated.count !== 1) {
     return response({ success: false, message: "Task not found or no longer active." }, 404);
   }
+
+  if (data.status === "COMPLETED") {
+    await notifySuperAdmin({
+      eventType: "STAFF_TASK_COMPLETED",
+      subject: "A staff task was completed",
+      details: {
+        employeeId: employee.id,
+        staffId: employee.staffId,
+        employeeName: employee.fullName,
+        Department: employee.department.name,
+        Task: task.title,
+        Status: "COMPLETED",
+        taskCreatorId: task.createdByAdminId,
+      },
+    });
+  }
+
   return response({ success: true, message: "Task status updated." });
 }

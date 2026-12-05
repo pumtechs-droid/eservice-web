@@ -5,15 +5,14 @@ import { notifySuperAdmin } from "@/lib/system-notifications";
 
 // ==========================================
 // GENERATE A UNIQUE SERVICE REQUEST REFERENCE
-// New format: ESH-XXXXXXX
+// New format: ESH-XXXXXXXXXXXXXXXX
 // ==========================================
 
 async function generateRequestReference() {
   for (let attempt = 0; attempt < 10; attempt++) {
-    const suffix = randomBytes(4)
+    const suffix = randomBytes(8)
       .toString("hex")
-      .toUpperCase()
-      .slice(0, 7);
+      .toUpperCase();
 
     const reference = `ESH-${suffix}`;
 
@@ -116,7 +115,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Generate a short unique reference for the new request
+    // Generate a unique reference for the new request
     const reference = await generateRequestReference();
 
     // Save customer and request together
@@ -143,28 +142,6 @@ export async function POST(request: Request) {
           createdAt: true,
         },
       });
-
-      const superAdmins = await transaction.adminUser.findMany({
-        where: { role: "SUPER_ADMIN", isActive: true },
-        select: { id: true },
-      });
-
-      if (superAdmins.length > 0) {
-        await transaction.communicationMessage.createMany({
-          data: superAdmins.map((recipient) => ({
-            recipientType: "ADMIN",
-            recipientId: recipient.id,
-            subject: "New service request submitted",
-            body: `Request ${createdRequest.reference} for ${department} / ${service} is ready for review.`,
-            category: "REQUEST",
-            channel: "IN_APP",
-            status: "DELIVERED",
-            metadata: {
-              href: `/admin/requests/${createdRequest.id}`,
-            },
-          })),
-        });
-      }
 
       return {
         reference: createdRequest.reference,
@@ -235,14 +212,16 @@ export async function GET(request: Request) {
       );
     }
 
-    // Accept both the new short format and existing UUID references
-    const shortReferencePattern = /^ESH-[0-9A-F]{7}$/;
+    // Keep existing references usable while new references use more entropy.
+    const newReferencePattern = /^ESH-[0-9A-F]{16}$/;
+    const legacyShortReferencePattern = /^ESH-[0-9A-F]{7}$/;
 
     const legacyReferencePattern =
       /^ESH-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
 
     if (
-      !shortReferencePattern.test(reference) &&
+      !newReferencePattern.test(reference) &&
+      !legacyShortReferencePattern.test(reference) &&
       !legacyReferencePattern.test(reference)
     ) {
       return NextResponse.json(

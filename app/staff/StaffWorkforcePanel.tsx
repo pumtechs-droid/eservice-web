@@ -82,7 +82,7 @@ export default async function StaffWorkforcePanel({
         <span className="staff-workforce-status">{employee.employmentStatus.replaceAll("_", " ")}</span>
       </div>
       <div className="staff-workforce-profile">
-        <p><strong>Email:</strong> {employee.email}</p>
+        <p><strong>Email:</strong> {employee.email || "Not provided"}</p>
         <p><strong>Phone:</strong> {employee.phone}</p>
         {employee.alternatePhone && <p><strong>Alternative:</strong> {employee.alternatePhone}</p>}
         <p><strong>Joined:</strong> {formatDate(employee.joiningDate)}</p>

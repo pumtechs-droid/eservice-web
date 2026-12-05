@@ -90,6 +90,7 @@ export default function TrackRequestPage() {
     setErrorMessage("");
 
       if (
+      !/^ESH-[0-9A-F]{16}$/.test(cleanReference) &&
       !/^ESH-[0-9A-F]{7}$/.test(cleanReference) &&
       !/^ESH-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/.test(cleanReference)
     ) {
@@ -184,7 +185,7 @@ export default function TrackRequestPage() {
             <input
               id="request-reference"
               type="text"
-placeholder="ESH-XXXXXXX"
+              placeholder="ESH-XXXXXXXXXXXXXXXX"
               value={reference}
               onChange={(event) => setReference(event.target.value)}
               autoComplete="off"

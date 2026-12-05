@@ -66,8 +66,9 @@ export default async function NewEmployeePage() {
               </span>
               <h2>New Employee Registration</h2>
               <p>
-                Register a new employee with a work email. The employee
-                record remains pending until approved by a manager.
+                Create an employee record with or without an email address.
+                Portal access can be added later; new hires remain pending
+                until approved.
               </p>
             </div>
           </div>

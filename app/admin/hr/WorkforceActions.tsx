@@ -110,7 +110,7 @@ export function EmployeeRecordActions({
       ) : (
         <form className="workforce-edit-form" onSubmit={save}>
           <label>Full name<input name="fullName" defaultValue={employee.fullName} required maxLength={100} /></label>
-          <label>Work email<input name="email" type="email" defaultValue={employee.email} required maxLength={254} /></label>
+          <label>Work email (optional)<input name="email" type="email" defaultValue={employee.email} maxLength={254} /></label>
           <label>Phone<input name="phone" defaultValue={employee.phone} required maxLength={30} /></label>
           <label>Alternative phone<input name="alternatePhone" defaultValue={employee.alternatePhone} maxLength={30} /></label>
           <EmployeePhotoUpload value={photoUrl} onChange={setPhotoUrl} />

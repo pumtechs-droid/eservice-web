@@ -1,0 +1,56 @@
+.resultPage {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  background: #f4f6fa;
+}
+
+.resultCard {
+  width: min(100%, 560px);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgb(6 27 66 / 8%);
+}
+
+.eyebrow {
+  margin-bottom: 12px;
+  color: #80600f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.resultCard h1 {
+  margin-bottom: 12px;
+  color: #061b42;
+  font-size: clamp(24px, 5vw, 34px);
+}
+
+.resultCard p:not(.eyebrow) {
+  margin-bottom: 20px;
+  color: #526179;
+  line-height: 1.7;
+}
+
+.resultCard form {
+  margin-bottom: 18px;
+}
+
+.resultCard button {
+  border: 0;
+  border-radius: 7px;
+  padding: 12px 18px;
+  color: #fff;
+  background: #061b42;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.resultCard a {
+  color: #173d79;
+  font-weight: 700;
+}

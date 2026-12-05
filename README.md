@@ -45,7 +45,7 @@ Official support numbers for calls, SMS, and WhatsApp:
 - +254 751 113 277
 - +254 183 270 095
 
-Customer payments include manual **Lipa na M-Pesa (Buy Goods and Services)** to Till **1966638**. Customers submit the M-Pesa confirmation code for administrator verification; Daraja STK Push remains a separate integration requiring its own credentials.
+Customer payments include manual **Lipa na M-Pesa (Buy Goods and Services)** to Till **1966638**. Customers submit the M-Pesa confirmation code for administrator verification. Daraja STK Push requires separate credentials and a publicly reachable HTTPS callback URL.
 
 ### SMTP email, administrator alerts, and password recovery
 
@@ -64,7 +64,26 @@ Set these variables in the local `.env.local` file (or `.env`) and separately in
 
 The local files are loaded by Next.js and must remain untracked. Configure Production and Preview variables separately in Vercel; local `.env*` values are not automatically deployed. Redeploy after changing hosted environment variables. Do not paste SMTP credentials or `CRON_SECRET` into chat.
 
-The application considers an email accepted only after SMTP accepts the recipient. This does not confirm delivery to the recipient's mailbox. SMTP notifications go to `aylatechs.hub@gmail.com`; failed queue items remain available for retry by the scheduled cron job.
+The application considers an email accepted only after SMTP accepts the recipient. This does not confirm delivery to the recipient's mailbox. Administrator alerts and password recovery resolve the active Super Admin account from the database; operational notices are also routed to active administrator and approved, linked HR/finance staff accounts. Failed, explicitly rejected messages remain available for retry by the scheduled cron job.
+
+### Newsletter subscriptions and AI assistant
+
+The public newsletter form uses double opt-in through the existing SMTP setup. A subscription stays pending until the recipient confirms, and confirmation links expire after 24 hours. Confirmation emails include an unsubscribe link. SMTP and `APP_URL` must be configured for signup confirmations to work; subscriber addresses are not sent to an advertising platform.
+
+The public AI assistant uses Google Gemini from a server-side route. Set `GEMINI_API_KEY` privately in local `.env.local` and in the appropriate Vercel environment; optionally set `GEMINI_MODEL` (defaults to `gemini-4-neon`). Never prefix the key with `NEXT_PUBLIC_` or commit it. The assistant receives only the conversation and the public service/contact context, has no access to customer, request, payment, or staff records, and conversations are not stored by the application. Visitors are warned not to submit personal or account information.
+
+### Daraja STK Push
+
+Configure these values in the local environment and in the appropriate Vercel environment before enabling STK Push:
+
+- `MPESA_CONSUMER_KEY`
+- `MPESA_CONSUMER_SECRET`
+- `MPESA_SHORTCODE`
+- `MPESA_PASSKEY`
+- `MPESA_CALLBACK_URL` (public HTTPS URL ending in `/api/payments/mpesa/callback`)
+- `MPESA_ENVIRONMENT` (`sandbox` by default, or `production`)
+
+The callback must match a pending STK transaction and its stored merchant request ID. Before changing payment or service-request status, the server also checks the transaction through Daraja's STK Query API and validates the callback amount, phone number, and receipt. Provider credentials and a reachable callback are required; do not mark payments confirmed manually through callback requests or treat local configuration presence as proof of live payment delivery.
 
 ### Private staff photo uploads
 

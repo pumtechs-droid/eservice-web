@@ -100,10 +100,11 @@ export default function EmployeeCreateForm({
           </div>
 
           <div className="personnel-field">
-            <label>Email Address *</label>
-            <input type="email" required maxLength={254}
+            <label>Email Address (optional)</label>
+            <input type="email" maxLength={254}
               value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com" />
+            <small>A portal account can be added later when an email address is available.</small>
           </div>
 
           <EmployeePhotoUpload value={photoUrl} onChange={setPhotoUrl} />

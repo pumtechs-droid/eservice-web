@@ -1,7 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import ContactDock from "./components/contact-dock";
-import ServiceWorkerRegister from "./components/service-worker-register";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -43,11 +43,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
-        <ServiceWorkerRegister />
+    <html lang="en" className="root-document">
+      <body className="root-body">
         {children}
         <ContactDock />
+        <Script src="/register-service-worker.js" strategy="lazyOnload" />
       </body>
     </html>
   );

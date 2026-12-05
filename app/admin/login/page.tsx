@@ -77,7 +77,21 @@ export default function AdminLoginPage() {
         </Link>
 
         <section className="admin-login-card">
-          <div className="admin-login-icon">ðŸ”</div>
+          <div className="admin-login-icon" aria-hidden="true">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="4" y="10" width="16" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 1 1 8 0v3" />
+            </svg>
+          </div>
           <p className="admin-login-eyebrow">
             SECURE STAFF & ADMIN PORTAL
           </p>
@@ -139,7 +153,7 @@ export default function AdminLoginPage() {
               className="admin-login-submit"
               disabled={isLoading}
             >
-              {isLoading ? "Authenticating..." : "Sign In Securely â†’"}
+              {isLoading ? "Authenticating..." : "Sign In Securely"}
             </button>
           </form>
 
@@ -151,7 +165,21 @@ export default function AdminLoginPage() {
           </Link>
 
           <div className="admin-login-security">
-            <span>ðŸ›¡ï¸</span>
+            <span aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3 4.5 6v5.5c0 4.7 3.2 7.7 7.5 9.5 4.3-1.8 7.5-4.8 7.5-9.5V6L12 3Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </span>
             <p>
               This portal is restricted to authorised personnel.
               Never share your password or administrator session.
@@ -160,12 +188,12 @@ export default function AdminLoginPage() {
         </section>
 
         <Link href="/" className="admin-login-back">
-          â† Return to public website
+          Return to public website
         </Link>
 
         <footer className="admin-login-footer">
           <p>QUALITY. COMMITMENT. EXCELLENCE.</p>
-          <small>Â© 2026 E-SERVICE HUB & DIGITAL CYBER</small>
+          <small>Copyright (c) 2026 E-SERVICE HUB & DIGITAL CYBER</small>
         </footer>
       </div>
     </main>

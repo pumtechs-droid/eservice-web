@@ -13,11 +13,13 @@
     "@prisma/client": "^7.10.1",
     "@vercel/blob": "2.4.0",
     "bcryptjs": "^3.0.3",
+    "docx": "^9.16.2",
     "dotenv": "^18.0.9",
     "jose": "^6.2.15",
     "next": "16.4.5",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
+    "pptxgenjs": "^4.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
@@ -39,5 +41,10 @@
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "^2.0.3"
+    }
   }
 }

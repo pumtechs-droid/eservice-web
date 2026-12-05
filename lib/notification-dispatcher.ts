@@ -6,7 +6,6 @@ import {
   isSmtpFailureDefinitelyRejected,
   isTransactionalEmailConfigured,
   sendTransactionalEmail,
-  SUPER_ADMIN_EMAIL,
 } from "@/lib/email";
 
 type EventInput = {
@@ -22,6 +21,45 @@ type Recipient = {
   name: string;
   href: string;
 };
+
+const hrEventTypes = new Set([
+  "EMPLOYEE_REGISTERED",
+  "PERSONNEL_ACCOUNT_CREATED",
+  "PERSONNEL_ACCOUNT_UPDATED",
+  "STAFF_TASK_ASSIGNED",
+  "STAFF_TASK_COMPLETED",
+  "ATTENDANCE_RECORDED",
+  "PERFORMANCE_REVIEW_CREATED",
+  "LEAVE_REQUEST_REVIEWED",
+]);
+const financeEventTypes = new Set([
+  "QUOTATION_CREATED",
+  "QUOTATION_UPDATED",
+  "QUOTATION_SENT",
+  "MANUAL_PAYMENT_SUBMITTED",
+  "MPESA_PAYMENT_INITIATED",
+  "MPESA_PAYMENT_CONFIRMED",
+  "MPESA_PAYMENT_FAILED",
+]);
+const operationalAdminEventTypes = new Set([
+  ...hrEventTypes,
+  ...financeEventTypes,
+  "CMS_CONTENT_CREATED",
+  "CMS_CONTENT_UPDATED",
+  "CMS_CONTENT_DELETED",
+  "CUSTOMER_ACCOUNT_CREATED",
+  "CUSTOMER_CONTACT_UPDATED",
+  "REQUEST_STATUS_CHANGED",
+  "REQUEST_INTERNAL_NOTE_ADDED",
+  "SERVICE_REQUEST_SUBMITTED",
+]);
+const employeeRecipientEventTypes = new Set([
+  "EMPLOYEE_REGISTERED",
+  "STAFF_TASK_ASSIGNED",
+  "ATTENDANCE_RECORDED",
+  "PERFORMANCE_REVIEW_CREATED",
+  "LEAVE_REQUEST_REVIEWED",
+]);
 
 function value(details: EventInput["details"], ...keys: string[]) {
   for (const key of keys) {
@@ -60,7 +98,7 @@ function destination(eventType: string) {
   ) {
     return { category: "FINANCE", href: "/admin/finance" };
   }
-  if (eventType.startsWith("EMPLOYEE_")) {
+  if (hrEventTypes.has(eventType) && !eventType.startsWith("PERSONNEL_")) {
     return { category: "HR", href: "/admin/hr" };
   }
   if (eventType.startsWith("PERSONNEL_")) {
@@ -76,32 +114,15 @@ function destination(eventType: string) {
 }
 
 function isHrEvent(eventType: string) {
-  return (
-    eventType.startsWith("EMPLOYEE_") ||
-    eventType.startsWith("PERSONNEL_") ||
-    eventType.startsWith("HR_")
-  );
+  return hrEventTypes.has(eventType);
 }
 
 function isFinanceEvent(eventType: string) {
-  return (
-    eventType.startsWith("QUOTATION_") ||
-    eventType.includes("PAYMENT") ||
-    eventType.startsWith("MPESA_") ||
-    eventType.startsWith("MANUAL_PAYMENT") ||
-    eventType.startsWith("FINANCE_")
-  );
+  return financeEventTypes.has(eventType);
 }
 
 function isOperationalEvent(eventType: string) {
-  return (
-    eventType.startsWith("SERVICE_REQUEST") ||
-    eventType.startsWith("REQUEST_") ||
-    isHrEvent(eventType) ||
-    isFinanceEvent(eventType) ||
-    eventType.startsWith("CMS_") ||
-    eventType.startsWith("CUSTOMER_")
-  );
+  return operationalAdminEventTypes.has(eventType);
 }
 
 function departmentMatches(name: string, kind: "HR" | "FINANCE") {
@@ -139,7 +160,9 @@ async function addDepartmentStaff(
   const employees = await prisma.employee.findMany({
     where: {
       employmentStatus: "ACTIVE",
+      approvalStatus: "APPROVED",
       department: { isActive: true },
+      adminUser: { is: { isActive: true } },
     },
     select: {
       id: true,
@@ -161,18 +184,25 @@ async function addDepartmentStaff(
   for (const employee of employees) {
     if (!departmentMatches(employee.department.name, kind)) continue;
 
-    const account = employee.adminUser?.isActive
-      ? employee.adminUser
-      : null;
+    const account = employee.adminUser;
+    if (!account || !account.isActive) continue;
 
-    // In-app messages must use the actual portal account ID.
-    // Employees without a linked login can still receive email.
+    const staffPortalRole =
+      account.role === "STAFF" || account.role === "SUPERVISOR";
+    if (!staffPortalRole && !["SUPER_ADMIN", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(account.role)) {
+      continue;
+    }
+
     addRecipient(recipients, {
-      type: "STAFF",
-      id: account?.id ?? null,
-      email: account?.email ?? employee.email,
-      name: account?.fullName ?? employee.fullName,
-      href: "/staff/dashboard",
+      type: staffPortalRole ? "STAFF" : "ADMIN",
+      id: account.id,
+      email: account.email,
+      name: account.fullName,
+      href: staffPortalRole
+        ? "/staff/dashboard"
+        : kind === "HR"
+          ? "/admin/hr"
+          : "/admin/finance",
     });
   }
 }
@@ -184,14 +214,14 @@ async function addRequestDepartmentStaff(
   const employees = await prisma.employee.findMany({
     where: {
       employmentStatus: "ACTIVE",
+      approvalStatus: "APPROVED",
       department: {
         isActive: true,
         name: { equals: departmentName, mode: "insensitive" },
       },
+      adminUser: { is: { isActive: true, role: { in: ["STAFF", "SUPERVISOR"] } } },
     },
     select: {
-      fullName: true,
-      email: true,
       adminUser: {
         select: {
           id: true,
@@ -204,15 +234,14 @@ async function addRequestDepartmentStaff(
   });
 
   for (const employee of employees) {
-    const account = employee.adminUser?.isActive
-      ? employee.adminUser
-      : null;
+    const account = employee.adminUser;
+    if (!account?.isActive) continue;
 
     addRecipient(recipients, {
       type: "STAFF",
-      id: account?.id ?? null,
-      email: account?.email ?? employee.email,
-      name: account?.fullName ?? employee.fullName,
+      id: account.id,
+      email: account.email,
+      name: account.fullName,
       href: "/staff/dashboard",
     });
   }
@@ -224,21 +253,23 @@ async function resolveRecipients(event: EventInput): Promise<Recipient[]> {
   const eventType = event.eventType;
   const target = destination(eventType);
 
-  // Active administrators receive operational events.
-  // The legacy notification engine continues to handle the Super Admin.
+  // The primary Super Admin receives the legacy delivery; other administrators
+  // receive per-recipient deliveries.
   if (isOperationalEvent(eventType)) {
     const admins = await prisma.adminUser.findMany({
       where: {
         isActive: true,
-        role: { in: ["SUPER_ADMIN", "ADMIN"] },
+        role: { in: ["SUPER_ADMIN", "ADMIN", "MANAGER"] },
       },
-      select: { id: true, fullName: true, email: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, fullName: true, email: true, role: true },
     });
+    const primarySuperAdminId = admins.find(
+      (admin) => admin.role === "SUPER_ADMIN"
+    )?.id;
 
     for (const admin of admins) {
-      if (admin.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
-        continue;
-      }
+      if (admin.id === primarySuperAdminId) continue;
 
       addRecipient(recipients, {
         type: "ADMIN",
@@ -333,42 +364,74 @@ async function resolveRecipients(event: EventInput): Promise<Recipient[]> {
     await addRequestDepartmentStaff(recipients, requestDepartment);
   }
 
-  // Notify the affected employee on registration.
-  if (eventType === "EMPLOYEE_REGISTERED") {
+  // Notify approved employees through their active linked portal account.
+  if (employeeRecipientEventTypes.has(eventType)) {
+    const employeeId = value(details, "employeeId");
     const staffId = value(details, "staffId");
     const employeeName = value(details, "employeeName", "Employee");
 
-    if (staffId || employeeName) {
+    if (employeeId || staffId || employeeName) {
       const employee = await prisma.employee.findFirst({
-        where: staffId
-          ? { staffId }
-          : { fullName: { equals: employeeName!, mode: "insensitive" } },
+        where: {
+          ...(employeeId ? { id: employeeId } : {}),
+          ...(!employeeId && staffId ? { staffId } : {}),
+          ...(!employeeId && !staffId && employeeName
+            ? {
+                fullName: {
+                  equals: employeeName,
+                  mode: "insensitive" as const,
+                },
+              }
+            : {}),
+          approvalStatus: "APPROVED",
+          employmentStatus: "ACTIVE",
+        },
         select: {
-          id: true,
-          fullName: true,
-          email: true,
           adminUser: {
             select: {
               id: true,
               email: true,
               fullName: true,
               isActive: true,
+              role: true,
             },
           },
         },
       });
 
-      if (employee) {
-        const account = employee.adminUser?.isActive
-          ? employee.adminUser
-          : null;
-
+      const account = employee?.adminUser;
+      if (
+        account?.isActive &&
+        (account.role === "STAFF" || account.role === "SUPERVISOR")
+      ) {
         addRecipient(recipients, {
           type: "STAFF",
-          id: account?.id ?? null,
-          email: account?.email ?? employee.email,
-          name: account?.fullName ?? employee.fullName,
+          id: account.id,
+          email: account.email,
+          name: account.fullName,
           href: "/staff/dashboard",
+        });
+      }
+    }
+  }
+
+  if (eventType === "STAFF_TASK_COMPLETED") {
+    const taskCreatorId = value(details, "taskCreatorId");
+    if (taskCreatorId) {
+      const taskCreator = await prisma.adminUser.findFirst({
+        where: { id: taskCreatorId, isActive: true },
+        select: { id: true, email: true, fullName: true, role: true },
+      });
+
+      if (taskCreator) {
+        const staffPortalRole =
+          taskCreator.role === "STAFF" || taskCreator.role === "SUPERVISOR";
+        addRecipient(recipients, {
+          type: staffPortalRole ? "STAFF" : "ADMIN",
+          id: taskCreator.id,
+          email: taskCreator.email,
+          name: taskCreator.fullName,
+          href: staffPortalRole ? "/staff/dashboard" : "/admin/hr",
         });
       }
     }
@@ -397,11 +460,13 @@ async function resolveRecipients(event: EventInput): Promise<Recipient[]> {
 
       if (account) {
         addRecipient(recipients, {
-          type: account.role === "STAFF" ? "STAFF" : "ADMIN",
+          type: account.role === "STAFF" || account.role === "SUPERVISOR"
+            ? "STAFF"
+            : "ADMIN",
           id: account.id,
           email: account.email,
           name: account.fullName,
-          href: account.role === "STAFF"
+          href: account.role === "STAFF" || account.role === "SUPERVISOR"
             ? "/staff/dashboard"
             : "/admin/dashboard",
         });

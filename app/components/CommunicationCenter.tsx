@@ -86,6 +86,9 @@ function getSafeHref(message: Message, audience: CommunicationCenterProps["audie
   if (audience === "customer" && href === "/customer/dashboard") {
     return href;
   }
+  if (audience === "staff" && href === "/staff/dashboard") {
+    return href;
+  }
   if (audience === "admin" && /^\/admin\/requests\/[a-z0-9-]+$/i.test(href)) {
     return href;
   }

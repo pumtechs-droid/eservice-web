@@ -30,7 +30,9 @@ export async function GET() {
     const session = await getAdminSession();
 
     if (!session) return unauthorized();
-    if (session.role !== "STAFF") return forbidden();
+    if (session.role !== "STAFF" && session.role !== "SUPERVISOR") {
+      return forbidden();
+    }
 
     const where = recipientScope(session);
 
@@ -73,7 +75,9 @@ export async function PATCH(request: NextRequest) {
     const session = await getAdminSession();
 
     if (!session) return unauthorized();
-    if (session.role !== "STAFF") return forbidden();
+    if (session.role !== "STAFF" && session.role !== "SUPERVISOR") {
+      return forbidden();
+    }
 
     const payload: unknown = await request.json().catch(() => null);
 

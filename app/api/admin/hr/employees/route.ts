@@ -96,9 +96,9 @@ export async function POST(request: NextRequest) {
       return reply(false, "Full name must contain 2-100 characters.", 400);
     }
 
-    if (!email || email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return reply(false, "Enter a valid work email address.", 400);
+    if (email.length > 254 ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      return reply(false, "Enter a valid work email address or leave it blank.", 400);
     }
 
     if (
@@ -205,7 +205,7 @@ export async function POST(request: NextRequest) {
             data: {
               staffId,
               fullName,
-              email,
+              email: email || null,
               photoUrl: photoUrl || null,
               phone,
               alternatePhone: alternatePhone || null,
@@ -249,6 +249,7 @@ export async function POST(request: NextRequest) {
           eventType: "EMPLOYEE_REGISTERED",
           subject: `New employee registered: ${employee.fullName}`,
           details: {
+            employeeId: employee.id,
             staffId: employee.staffId,
             employeeName: employee.fullName,
             jobTitle: employee.jobTitle,

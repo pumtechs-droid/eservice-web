@@ -288,7 +288,12 @@ async function HRPageContent({ searchParams }: HRPageProps) {
               <h2>Staff directory</h2>
               <p>Manage employee records, approvals, assignments, attendance and performance.</p>
             </div>
-            {canManage && <Link href="/admin/hr/new" className="admin-personnel-add-button">Add employee</Link>}
+            {canManage && (
+              <div className="admin-personnel-heading-actions">
+                <Link href="/admin/hr/documents" className="admin-personnel-add-button">Onboarding documents</Link>
+                <Link href="/admin/hr/new" className="admin-personnel-add-button">Add employee</Link>
+              </div>
+            )}
           </div>
 
           <div className="admin-personnel-stats">
@@ -323,7 +328,7 @@ async function HRPageContent({ searchParams }: HRPageProps) {
                   <article className="admin-personnel-card" key={employee.id}>
                     <div className="admin-personnel-identity">
                       <h4>{employee.fullName}</h4>
-                      <p>{employee.staffId} | {employee.email} | {employee.phone}</p>
+                      <p>{employee.staffId} | {employee.email ?? "No email address"} | {employee.phone}</p>
                       <span>{employee.jobTitle} | {employee.department.name}</span>
                     </div>
                     <EmployeeRecordActions
@@ -405,7 +410,7 @@ async function HRPageContent({ searchParams }: HRPageProps) {
                       </div>
                       <div className="admin-personnel-identity">
                         <h4>{employee.fullName}</h4>
-                        <p>{employee.staffId} | {employee.email} | {employee.phone}</p>
+                        <p>{employee.staffId} | {employee.email ?? "No email address"} | {employee.phone}</p>
                         <span>{employee.alternatePhone || "No alternative phone"}</span>
                       </div>
                       <div className="admin-personnel-role"><span>{employee.jobTitle}</span></div>
